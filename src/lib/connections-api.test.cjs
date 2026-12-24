@@ -52,7 +52,7 @@ const lastThreeMonths = () => {
   return { start_date: start.toISOString().slice(0, 10), end_date: today.toISOString().slice(0, 10) };
 };
 const list = async () => (await (await connections.GET()).json()).connections;
-const users = Array.from({ length: 13 }, (_, index) => `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`);
+const users = Array.from({ length: 14 }, (_, index) => `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`);
 let testDb;
 
 before(async () => {
@@ -430,6 +430,54 @@ test("a refresh sends one person's card transactions to the fraud detector once,
     const history = (await testDb.client.query("select balance_cents from balance_history where user_id = $1 and source = 'recorded' and day = '2026-11-28'", [user])).rows;
     assert.deepEqual(history.map((row) => Number(row.balance_cents)), [(700 + index) * 100, (700 + index) * 100], "balance history is still recorded");
   }
+});
+
+test("with the dev-only option, a refresh prints each alert to the terminal and never through console", async (t) => {
+  user = users[13];
+  const originals = { fetchCards: plaid.fetchCards, transactions: plaid.transactions, fetch: globalThis.fetch, write: process.stdout.write,
+    tty: Object.getOwnPropertyDescriptor(process.stdout, "isTTY"), mode: process.env.NODE_ENV };
+  const consoles = { log: console.log, info: console.info, warn: console.warn, error: console.error };
+  t.after(() => {
+    plaid.fetchCards = originals.fetchCards; plaid.transactions = originals.transactions; globalThis.fetch = originals.fetch;
+    process.stdout.write = originals.write; Object.assign(console, consoles);
+    if (originals.tty) Object.defineProperty(process.stdout, "isTTY", originals.tty); else delete process.stdout.isTTY;
+    if (originals.mode === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = originals.mode;
+    delete process.env.FRAUD_API_URL; delete process.env.FRAUD_API_KEY; delete process.env.FRAUD_PRINT_ALERTS;
+  });
+  await linkTwo(t, "p");
+  // Made-up transactions: one small purchase and one large one per bank.
+  const made = (id, accountId, amount, merchantName) => ({ accountId, date: "2026-11-20", amount, pending: false, category: "GENERAL_MERCHANDISE_OTHER_GENERAL_MERCHANDISE",
+    name: merchantName.toUpperCase(), transactionId: id, pendingTransactionId: null, authorizedDate: "2026-11-19", merchantName, paymentChannel: "online",
+    personalFinanceCategory: { primary: "GENERAL_MERCHANDISE", detailed: "GENERAL_MERCHANDISE_OTHER_GENERAL_MERCHANDISE", confidenceLevel: "HIGH" } });
+  plaid.fetchCards = async (token) => ({ cards: [{ ...(await originals.fetchCards()).cards[0], id: `card-${token}` }], fetchedAt: "2026-11-28T09:00:00.000Z" });
+  plaid.transactions = async (token, accountIds) => [made(`small-${token}`, accountIds[0], 18.4, "Made Up Coffee"), made(`large-${token}`, accountIds[0], 1250, "Made Up Jeweller")];
+  globalThis.fetch = async (url, init) => new Response(JSON.stringify({
+    purchases: JSON.parse(init.body).transactions.map((sent) => ({ transaction_id: sent.transaction_id, score: sent.amount > 1000 ? 0.97 : 0.02, alert: sent.amount > 1000 })), skipped: [] }));
+  const logged = [], written = [];
+  for (const method of Object.keys(consoles)) console[method] = (...args) => logged.push(args.join(" "));
+  process.stdout.write = (text) => { written.push(String(text)); return true; };
+  const setTerminal = (isTTY) => Object.defineProperty(process.stdout, "isTTY", { value: isTTY, configurable: true });
+  const refresh = async () => { logged.length = 0; written.length = 0; assert.equal((await connections.POST(request("/api/connections", "POST", {}))).status, 200); };
+  const counts = ["fraud scoring: 4 scored, 0 skipped, 2 alerts"];
+  const alerts = "fraud alert: 2026-11-19  Made Up Jeweller  1250.00  score 0.97\n".repeat(2);
+  process.env.FRAUD_API_URL = "https://fraud.test"; process.env.FRAUD_API_KEY = "made-up-key"; process.env.NODE_ENV = "development";
+  setTerminal(true);
+
+  await refresh();
+  assert.deepEqual([logged, written], [counts, []], "off by default: counts only");
+
+  process.env.FRAUD_PRINT_ALERTS = "true";
+  await refresh();
+  assert.deepEqual(logged, counts, "console gets the counts line and no purchase details");
+  assert.deepEqual(written, [alerts], "each alert goes straight to the terminal");
+
+  setTerminal(undefined);
+  await refresh();
+  assert.deepEqual([logged, written], [counts, []], "output that isn't a terminal gets no details");
+
+  setTerminal(true); process.env.NODE_ENV = "production";
+  await refresh();
+  assert.deepEqual([logged, written], [counts, []], "a production build never prints details");
 });
 
 test("signed-out requests are refused and change nothing", async () => {

@@ -1,6 +1,6 @@
 import "server-only";
 import { addDerivedAprs } from "@/lib/derived-apr";
-import { scoreTransactions, scoringLogLine, type ScorableTransaction } from "@/lib/fraud-scoring";
+import { alertsPrintable, printAlerts, scoreTransactions, scoringLogLine, type AlertDetail, type ScorableTransaction } from "@/lib/fraud-scoring";
 import { errorMessage } from "@/lib/http";
 import { fetchAccess, fetchCards, fetchTransactions } from "@/lib/plaid";
 import { accessTokenFor, markConnectionError, markRefreshAttempted, saveAccess, saveBalanceHistory, saveCards } from "@/lib/store";
@@ -9,7 +9,8 @@ import type { Connection } from "@/lib/types";
 // Refreshes every one of a person's connections from Plaid: cards, access, derived APRs, and
 // balance history. A connection that can't be read keeps its earlier cards and is marked with the
 // error. Once everything is saved, the transactions the refresh read are sent to the fraud detector
-// in one request, and only the counts it answers with are logged. Callers hold the account lock.
+// in one request, and only the counts it answers with are logged (the dev-only FRAUD_PRINT_ALERTS
+// option also prints each alert to the terminal). Callers hold the account lock.
 export async function refreshConnections(userId: string, current: Connection[]) {
   await markRefreshAttempted(userId);
   const history: ScorableTransaction[] = [], cardIds: string[] = [];
@@ -38,7 +39,11 @@ export async function refreshConnections(userId: string, current: Connection[]) 
   }));
   // Fraud scoring is secondary: the refresh is already saved, and nothing here can undo or fail it.
   try {
-    const line = scoringLogLine(await scoreTransactions(history, cardIds));
+    // Alert details exist only when the dev-only FRAUD_PRINT_ALERTS option allows printing them.
+    let alerts: AlertDetail[] = [];
+    const outcome = await scoreTransactions(history, cardIds, undefined, alertsPrintable() ? (found) => { alerts = found; } : undefined);
+    const line = scoringLogLine(outcome);
     if (line) console.info(line);
+    printAlerts(alerts);
   } catch {}
 }

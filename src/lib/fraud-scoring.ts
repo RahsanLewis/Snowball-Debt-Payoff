@@ -17,6 +17,9 @@ export type ScoringOutcome =
   | { ok: true; scored: number; skipped: number; alerts: number }
   | { ok: false; reason: string };
 
+// One alert's details, for the dev-only terminal print. Never saved, and never passed to console.
+export type AlertDetail = { date: string; merchant: string; amount: number; score: number };
+
 // The refresh waits this long for the detector, then carries on without a score.
 export const SCORING_TIMEOUT_MS = 10_000;
 // The detector's limit for one request.
@@ -52,7 +55,10 @@ function toPlaidFields(transaction: ScorableTransaction) {
 // Only transactions on the given credit cards are sent, each once. Never throws: when the detector
 // is off, not configured, slow, unreachable, or answers badly, the outcome says why and the caller
 // carries on. Nothing is saved, and neither the transactions nor the detector's answer is logged.
-export async function scoreTransactions(transactions: ScorableTransaction[], cardIds: string[], timeoutMs = SCORING_TIMEOUT_MS): Promise<ScoringOutcome> {
+// Only when onAlerts is given are each alert's details worked out and handed to it.
+export async function scoreTransactions(
+  transactions: ScorableTransaction[], cardIds: string[], timeoutMs = SCORING_TIMEOUT_MS, onAlerts?: (alerts: AlertDetail[]) => void,
+): Promise<ScoringOutcome> {
   try {
     const target = scoreUrl();
     if ("reason" in target) return { ok: false, reason: target.reason };
@@ -73,7 +79,17 @@ export async function scoreTransactions(transactions: ScorableTransaction[], car
     const body: unknown = await response.json();
     const { purchases, skipped } = (body ?? {}) as { purchases?: unknown; skipped?: unknown };
     if (!Array.isArray(purchases) || !Array.isArray(skipped)) return { ok: false, reason: "bad response" };
-    return { ok: true, scored: purchases.length, skipped: skipped.length, alerts: purchases.filter((purchase) => purchase?.alert === true).length };
+    const flagged = purchases.filter((purchase) => purchase?.alert === true);
+    if (onAlerts) {
+      const sent = new Map(own.map((transaction) => [transaction.transactionId, transaction]));
+      onAlerts(flagged.flatMap((purchase): AlertDetail[] => {
+        const transaction = sent.get(purchase.transaction_id);
+        // The date and merchant the detector judged: the authorised day and Plaid's merchant name when it has them.
+        return transaction ? [{ date: transaction.authorizedDate ?? transaction.date, merchant: transaction.merchantName ?? transaction.name,
+          amount: transaction.amount, score: Number(purchase.score) }] : [];
+      }));
+    }
+    return { ok: true, scored: purchases.length, skipped: skipped.length, alerts: flagged.length };
   } catch (error) {
     // The error's message could quote the address or the data, so only its kind is kept.
     const name = error instanceof Error ? error.name : "";
@@ -88,4 +104,28 @@ export function scoringLogLine(outcome: ScoringOutcome): string | null {
   if (outcome.ok) return `fraud scoring: ${outcome.scored} scored, ${outcome.skipped} skipped, ${outcome.alerts} alerts`;
   if (outcome.reason === "off" || outcome.reason === "no transactions") return null;
   return `fraud scoring: not scored (${outcome.reason})`;
+}
+
+// Whether each alert's details may be printed: only when FRAUD_PRINT_ALERTS is "true", never in a
+// production build, and only when the server's output is a terminal rather than a file or a pipe.
+// next dev sometimes passes the server's output through its own process; it sets
+// NEXT_PRIVATE_PROMPT_OUTPUT only when that process is itself writing to a terminal.
+export function alertsPrintable(): boolean {
+  if (process.env.FRAUD_PRINT_ALERTS !== "true" || process.env.NODE_ENV === "production") return false;
+  return process.stdout.isTTY === true || process.env.NEXT_PRIVATE_PROMPT_OUTPUT === "1";
+}
+
+// One alert as a terminal line. Control characters are removed, so a merchant's text can't move the
+// cursor or recolour the terminal.
+export function alertLine(alert: AlertDetail): string {
+  const merchant = String(alert.merchant).replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").trim() || "(no merchant)";
+  const amount = Number.isFinite(alert.amount) ? alert.amount.toFixed(2) : "?";
+  const score = Number.isFinite(alert.score) ? String(Number(alert.score.toFixed(4))) : "?";
+  return `fraud alert: ${alert.date}  ${merchant}  ${amount}  score ${score}`;
+}
+
+// Prints each alert straight to the terminal. It deliberately doesn't use console: next dev copies
+// every console line into a log file under .next, and these lines must never reach a file.
+export function printAlerts(alerts: AlertDetail[], write: (text: string) => unknown = (text) => process.stdout.write(text)) {
+  if (alerts.length) write(alerts.map((alert) => `${alertLine(alert)}\n`).join(""));
 }

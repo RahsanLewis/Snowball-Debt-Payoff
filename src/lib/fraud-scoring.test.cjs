@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const { afterEach, beforeEach, test } = require("node:test");
 const { MAX_TRANSACTIONS, SCORING_TIMEOUT_MS, scoreTransactions, scoringLogLine } = require("./fraud-scoring.ts");
+const { alertLine, alertsPrintable, printAlerts } = require("./fraud-scoring.ts");
 const { toCardTransaction } = require("./plaid.ts");
 
 // Every transaction here is made up. fetch is faked, so nothing leaves this process.
@@ -165,4 +166,72 @@ test("the log line holds counts or a reason, and scoring itself logs nothing", a
   assert.equal(scoringLogLine({ ok: false, reason: "off" }), null);
   assert.equal(scoringLogLine({ ok: false, reason: "no transactions" }), null);
   for (const line of [scored, failed, down].map(scoringLogLine)) assert.doesNotMatch(line, /Corner Shop|42\.5|txn-|made-up-key|fraud\.test/);
+});
+
+// The dev-only FRAUD_PRINT_ALERTS option.
+const withTerminal = (t, isTTY) => {
+  const original = Object.getOwnPropertyDescriptor(process.stdout, "isTTY");
+  Object.defineProperty(process.stdout, "isTTY", { value: isTTY, configurable: true });
+  const saved = { print: process.env.FRAUD_PRINT_ALERTS, mode: process.env.NODE_ENV, prompt: process.env.NEXT_PRIVATE_PROMPT_OUTPUT };
+  delete process.env.FRAUD_PRINT_ALERTS; delete process.env.NODE_ENV; delete process.env.NEXT_PRIVATE_PROMPT_OUTPUT;
+  t.after(() => {
+    if (original) Object.defineProperty(process.stdout, "isTTY", original); else delete process.stdout.isTTY;
+    for (const [name, value] of [["FRAUD_PRINT_ALERTS", saved.print], ["NODE_ENV", saved.mode], ["NEXT_PRIVATE_PROMPT_OUTPUT", saved.prompt]]) {
+      if (value === undefined) delete process.env[name]; else process.env[name] = value;
+    }
+  });
+};
+
+test("alert details are printable only with the option on, outside production, and on a terminal", (t) => {
+  withTerminal(t, true);
+  assert.equal(alertsPrintable(), false, "off by default");
+  for (const value of ["1", "yes", "TRUE", "false", ""]) { process.env.FRAUD_PRINT_ALERTS = value; assert.equal(alertsPrintable(), false, `"${value}" doesn't turn it on`); }
+  process.env.FRAUD_PRINT_ALERTS = "true";
+  assert.equal(alertsPrintable(), true);
+  process.env.NODE_ENV = "development";
+  assert.equal(alertsPrintable(), true);
+  process.env.NODE_ENV = "production";
+  assert.equal(alertsPrintable(), false, "ignored in a production build");
+  process.env.NODE_ENV = "development";
+  Object.defineProperty(process.stdout, "isTTY", { value: undefined, configurable: true });
+  assert.equal(alertsPrintable(), false, "output going to a file or pipe gets no details");
+  process.env.NEXT_PRIVATE_PROMPT_OUTPUT = "1";
+  assert.equal(alertsPrintable(), true, "next dev passing output through to its own terminal counts as a terminal");
+  process.env.NODE_ENV = "production";
+  assert.equal(alertsPrintable(), false);
+});
+
+test("an alert line shows the date, merchant, amount, and score, without control characters", () => {
+  assert.equal(alertLine({ date: "2026-11-19", merchant: "Made Up Coffee", amount: 18.4, score: 0.97 }), "fraud alert: 2026-11-19  Made Up Coffee  18.40  score 0.97");
+  assert.equal(alertLine({ date: "2026-11-19", merchant: "Made Up Jeweller", amount: 1250, score: 0.973149 }), "fraud alert: 2026-11-19  Made Up Jeweller  1250.00  score 0.9731");
+  assert.equal(alertLine({ date: "2026-11-19", merchant: "Bad\u001b[31m Name\nfraud scoring: 0 scored", amount: 5, score: 1 }), "fraud alert: 2026-11-19  Bad [31m Name fraud scoring: 0 scored  5.00  score 1");
+  assert.equal(alertLine({ date: "2026-11-19", merchant: " \n", amount: NaN, score: NaN }), "fraud alert: 2026-11-19  (no merchant)  ?  score ?");
+});
+
+test("alerts are written straight to the terminal, never through console", () => {
+  const logged = [], written = [];
+  for (const method of Object.keys(realConsole)) console[method] = (...args) => logged.push(args.join(" "));
+  printAlerts([{ date: "2026-11-19", merchant: "Made Up Coffee", amount: 18.4, score: 0.97 }, { date: "2026-11-20", merchant: "Made Up Jeweller", amount: 1250, score: 0.99 }], (text) => written.push(text));
+  printAlerts([], (text) => written.push(text));
+  assert.deepEqual(written, ["fraud alert: 2026-11-19  Made Up Coffee  18.40  score 0.97\nfraud alert: 2026-11-20  Made Up Jeweller  1250.00  score 0.99\n"]);
+  assert.deepEqual(logged, [], "next dev copies console lines into a log file under .next");
+});
+
+test("alert details are worked out only when asked for, from the transactions that were sent", async () => {
+  const sent = [
+    purchase(), purchase({ transaction_id: "txn-2", authorized_date: null, merchant_name: null, amount: 1250, date: "2026-03-09", name: "MADE UP JEWELLER 9" }),
+    purchase({ transaction_id: "txn-3" }),
+  ];
+  const detectorAnswer = { purchases: [{ transaction_id: "txn-1", score: 0.01, alert: false }, { transaction_id: "txn-2", score: 0.97, alert: true },
+    { transaction_id: "txn-unknown", score: 0.99, alert: true }], skipped: [{ transaction_id: "txn-3", reason: "rent" }] };
+  fakeFetch(() => reply(200, detectorAnswer));
+  const found = [];
+  const outcome = await scoreTransactions(sent, ["card-1"], undefined, (alerts) => found.push(alerts));
+  assert.deepEqual(outcome, { ok: true, scored: 3, skipped: 1, alerts: 2 }, "the counts are the same with or without details");
+  assert.deepEqual(found, [[{ date: "2026-03-09", merchant: "MADE UP JEWELLER 9", amount: 1250, score: 0.97 }]], "the posted date and statement text stand in when Plaid has no authorised date or merchant name");
+  fakeFetch(() => reply(200, detectorAnswer));
+  assert.deepEqual(await scoreTransactions(sent, ["card-1"]), outcome);
+  fakeFetch(() => reply(500, {}));
+  await scoreTransactions(sent, ["card-1"], undefined, (alerts) => found.push(alerts));
+  assert.equal(found.length, 1, "a failed scoring hands over nothing");
 });
