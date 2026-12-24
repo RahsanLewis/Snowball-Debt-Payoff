@@ -52,7 +52,7 @@ const lastThreeMonths = () => {
   return { start_date: start.toISOString().slice(0, 10), end_date: today.toISOString().slice(0, 10) };
 };
 const list = async () => (await (await connections.GET()).json()).connections;
-const users = Array.from({ length: 12 }, (_, index) => `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`);
+const users = Array.from({ length: 13 }, (_, index) => `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`);
 let testDb;
 
 before(async () => {
@@ -376,6 +376,60 @@ test("account actions are refused while another is in progress", async () => {
       assert.equal((await response.json()).error, "Another account action is in progress. Please try again shortly.");
     }
   });
+});
+
+test("a refresh sends one person's card transactions to the fraud detector once, and logs only counts", async (t) => {
+  user = users[12];
+  const originals = { fetchCards: plaid.fetchCards, transactions: plaid.transactions, fetch: globalThis.fetch, info: console.info };
+  t.after(() => {
+    plaid.fetchCards = originals.fetchCards; plaid.transactions = originals.transactions;
+    globalThis.fetch = originals.fetch; console.info = originals.info;
+    delete process.env.FRAUD_API_URL; delete process.env.FRAUD_API_KEY;
+  });
+  await linkTwo(t, "s");
+  // Made-up transactions: one purchase per bank's card, plus one on a checking account the bank sent anyway.
+  const made = (id, accountId) => ({ accountId, date: "2026-11-20", amount: 18.4, pending: false, category: "FOOD_AND_DRINK_COFFEE", name: "MADE UP COFFEE",
+    transactionId: id, pendingTransactionId: null, authorizedDate: "2026-11-19", merchantName: "Made Up Coffee", paymentChannel: "in store",
+    personalFinanceCategory: { primary: "FOOD_AND_DRINK", detailed: "FOOD_AND_DRINK_COFFEE", confidenceLevel: "HIGH" } });
+  plaid.fetchCards = async (token) => ({ cards: [{ ...(await originals.fetchCards()).cards[0], id: `card-${token}`, balance: 640 }], fetchedAt: "2026-11-28T09:00:00.000Z" });
+  plaid.transactions = async (token, accountIds) => [made(`txn-${token}`, accountIds[0]), made(`txn-checking-${token}`, "checking-1")];
+  const sent = [], logged = [];
+  let respond = async () => new Response(JSON.stringify({ purchases: [{ transaction_id: "a", score: 0.02, alert: false }, { transaction_id: "b", score: 0.99, alert: true }], skipped: [] }));
+  globalThis.fetch = async (url, init) => { sent.push({ url, init }); return respond(); };
+  console.info = (...args) => logged.push(args.join(" "));
+  const refresh = async () => (await (await connections.POST(request("/api/connections", "POST", {}))).json()).connections;
+
+  let refreshed = await refresh();
+  assert.equal(sent.length, 0, "nothing is sent until the detector is set up");
+  assert.deepEqual(logged, []);
+
+  process.env.FRAUD_API_URL = "https://fraud.test"; process.env.FRAUD_API_KEY = "made-up-key";
+  refreshed = await refresh();
+  assert.equal(sent.length, 1, "both banks go in one request");
+  assert.equal(sent[0].url, "https://fraud.test/score");
+  assert.deepEqual(JSON.parse(sent[0].init.body).transactions.map((transaction) => transaction.account_id).sort(),
+    ["card-access-sandbox-s1", "card-access-sandbox-s2"], "only credit card transactions are sent");
+  assert.deepEqual(logged, ["fraud scoring: 2 scored, 0 skipped, 1 alerts"]);
+  const saved = JSON.stringify(refreshed) + JSON.stringify((await testDb.client.query("select * from balance_history where user_id = $1", [user])).rows);
+  assert.doesNotMatch(saved, /Made Up Coffee|MADE UP COFFEE|txn-|fraud|alert|score/i, "neither transactions nor scores are saved or returned");
+
+  // Down, erroring, or too slow: the refresh still saves everything and answers as usual.
+  const failures = [
+    [async () => { throw new TypeError("fetch failed"); }, "fraud scoring: not scored (unreachable)"],
+    [async () => new Response("{}", { status: 500 }), "fraud scoring: not scored (status 500)"],
+    [async () => { throw new DOMException("The operation timed out.", "TimeoutError"); }, "fraud scoring: not scored (timeout)"],
+  ];
+  for (const [index, [failing, line]] of failures.entries()) {
+    respond = failing; logged.length = 0;
+    plaid.fetchCards = async (token) => ({ cards: [{ ...(await originals.fetchCards()).cards[0], id: `card-${token}`, balance: 700 + index }], fetchedAt: "2026-11-28T10:00:00.000Z" });
+    const response = await connections.POST(request("/api/connections", "POST", {}));
+    assert.equal(response.status, 200);
+    const after = (await response.json()).connections;
+    assert.deepEqual(after.map((connection) => [connection.cards[0].balance, connection.error]), [[700 + index, null], [700 + index, null]]);
+    assert.deepEqual(logged, [line]);
+    const history = (await testDb.client.query("select balance_cents from balance_history where user_id = $1 and source = 'recorded' and day = '2026-11-28'", [user])).rows;
+    assert.deepEqual(history.map((row) => Number(row.balance_cents)), [(700 + index) * 100, (700 + index) * 100], "balance history is still recorded");
+  }
 });
 
 test("signed-out requests are refused and change nothing", async () => {

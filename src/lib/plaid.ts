@@ -1,7 +1,7 @@
 import "server-only";
-import { Configuration, PlaidApi, PlaidEnvironments } from "plaid";
+import { Configuration, PlaidApi, PlaidEnvironments, type Transaction } from "plaid";
 import type { Card, StatementSummary } from "./types";
-import type { CardTransaction } from "./derived-apr";
+import type { ScorableTransaction } from "./fraud-scoring";
 
 export function plaid() {
   const clientId = process.env.PLAID_CLIENT_ID;
@@ -62,10 +62,25 @@ export async function fetchCards(accessToken: string): Promise<{ cards: Card[]; 
   return { cards, fetchedAt: new Date().toISOString() };
 }
 
-// Posted and pending transactions for the given card accounts between two dates (inclusive),
-// for working out derived APRs. Callers use them in memory only; they are never saved.
-export async function fetchTransactions(accessToken: string, accountIds: string[], from: string, to: string): Promise<CardTransaction[]> {
-  const transactions: CardTransaction[] = [];
+// One Plaid transaction as Snowball holds it: the fields derived APRs and balance history read
+// (category is Plaid's detailed category), plus the ones the fraud detector reads.
+export function toCardTransaction(transaction: Transaction): ScorableTransaction {
+  const category = transaction.personal_finance_category;
+  return {
+    accountId: transaction.account_id, date: transaction.date, amount: transaction.amount, pending: transaction.pending,
+    category: category?.detailed ?? null, name: transaction.name,
+    transactionId: transaction.transaction_id, pendingTransactionId: transaction.pending_transaction_id ?? null,
+    authorizedDate: transaction.authorized_date ?? null, merchantName: transaction.merchant_name ?? null,
+    paymentChannel: transaction.payment_channel ?? null,
+    personalFinanceCategory: category ? { primary: category.primary ?? null, detailed: category.detailed ?? null, confidenceLevel: category.confidence_level ?? null } : null,
+  };
+}
+
+// Posted and pending transactions for the given card accounts between two dates (inclusive), for
+// working out derived APRs, rebuilding balance history, and fraud scoring. Callers use them in
+// memory only; they are never saved.
+export async function fetchTransactions(accessToken: string, accountIds: string[], from: string, to: string): Promise<ScorableTransaction[]> {
+  const transactions: ScorableTransaction[] = [];
   for (let total = Infinity; transactions.length < total;) {
     const { data } = await plaid().transactionsGet({
       access_token: accessToken, start_date: from, end_date: to,
@@ -73,10 +88,7 @@ export async function fetchTransactions(accessToken: string, accountIds: string[
     });
     total = data.total_transactions;
     if (!data.transactions.length) break;
-    transactions.push(...data.transactions.map((transaction) => ({
-      accountId: transaction.account_id, date: transaction.date, amount: transaction.amount, pending: transaction.pending,
-      category: transaction.personal_finance_category?.detailed ?? null, name: transaction.name,
-    })));
+    transactions.push(...data.transactions.map(toCardTransaction));
   }
   return transactions;
 }
