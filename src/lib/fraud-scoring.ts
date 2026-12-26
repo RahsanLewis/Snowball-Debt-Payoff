@@ -18,7 +18,10 @@ export type ScoringOutcome =
   | { ok: false; reason: string };
 
 // One alert's details, for the dev-only terminal print. Never saved, and never passed to console.
-export type AlertDetail = { date: string; merchant: string; amount: number; score: number };
+export type AlertDetail = {
+  date: string; merchant: string; amount: number; score: number;
+  category: PlaidCategory | null; paymentChannel: string | null;
+};
 
 // The refresh waits this long for the detector, then carries on without a score.
 export const SCORING_TIMEOUT_MS = 10_000;
@@ -86,7 +89,8 @@ export async function scoreTransactions(
         const transaction = sent.get(purchase.transaction_id);
         // The date and merchant the detector judged: the authorised day and Plaid's merchant name when it has them.
         return transaction ? [{ date: transaction.authorizedDate ?? transaction.date, merchant: transaction.merchantName ?? transaction.name,
-          amount: transaction.amount, score: Number(purchase.score) }] : [];
+          amount: transaction.amount, score: Number(purchase.score),
+          category: transaction.personalFinanceCategory, paymentChannel: transaction.paymentChannel }] : [];
       }));
     }
     return { ok: true, scored: purchases.length, skipped: skipped.length, alerts: flagged.length };
@@ -115,17 +119,26 @@ export function alertsPrintable(): boolean {
   return process.stdout.isTTY === true || process.env.NEXT_PRIVATE_PROMPT_OUTPUT === "1";
 }
 
-// One alert as a terminal line. Control characters are removed, so a merchant's text can't move the
-// cursor or recolour the terminal.
+// Text from Plaid without control characters, so it can't move the cursor or recolour the terminal.
+const printable = (text: string | null) => String(text ?? "").replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").trim();
+
+// One alert as a terminal line.
 export function alertLine(alert: AlertDetail): string {
-  const merchant = String(alert.merchant).replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").trim() || "(no merchant)";
+  const merchant = printable(alert.merchant) || "(no merchant)";
   const amount = Number.isFinite(alert.amount) ? alert.amount.toFixed(2) : "?";
   const score = Number.isFinite(alert.score) ? String(Number(alert.score.toFixed(4))) : "?";
   return `fraud alert: ${alert.date}  ${merchant}  ${amount}  score ${score}`;
 }
 
-// Prints each alert straight to the terminal. It deliberately doesn't use console: next dev copies
+// The indented line under an alert: Plaid's primary and detailed category, how confident Plaid is in
+// them, and the payment channel. "none" marks a value Plaid didn't give, unlike its own UNKNOWN.
+export function alertDetailsLine({ category, paymentChannel }: Pick<AlertDetail, "category" | "paymentChannel">): string {
+  const shown = (text: string | null | undefined) => printable(text ?? null) || "none";
+  return `    ${shown(category?.primary)} > ${shown(category?.detailed)}  confidence ${shown(category?.confidenceLevel)}  channel ${shown(paymentChannel)}`;
+}
+
+// Prints each alert and its details straight to the terminal. It deliberately doesn't use console: next dev copies
 // every console line into a log file under .next, and these lines must never reach a file.
 export function printAlerts(alerts: AlertDetail[], write: (text: string) => unknown = (text) => process.stdout.write(text)) {
-  if (alerts.length) write(alerts.map((alert) => `${alertLine(alert)}\n`).join(""));
+  if (alerts.length) write(alerts.map((alert) => `${alertLine(alert)}\n${alertDetailsLine(alert)}\n`).join(""));
 }

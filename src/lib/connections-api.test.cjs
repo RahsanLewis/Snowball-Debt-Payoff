@@ -459,7 +459,7 @@ test("with the dev-only option, a refresh prints each alert to the terminal and 
   const setTerminal = (isTTY) => Object.defineProperty(process.stdout, "isTTY", { value: isTTY, configurable: true });
   const refresh = async () => { logged.length = 0; written.length = 0; assert.equal((await connections.POST(request("/api/connections", "POST", {}))).status, 200); };
   const counts = ["fraud scoring: 4 scored, 0 skipped, 2 alerts"];
-  const alerts = "fraud alert: 2026-11-19  Made Up Jeweller  1250.00  score 0.97\n".repeat(2);
+  const alerts = "fraud alert: 2026-11-19  Made Up Jeweller  1250.00  score 0.97\n    GENERAL_MERCHANDISE > GENERAL_MERCHANDISE_OTHER_GENERAL_MERCHANDISE  confidence HIGH  channel online\n".repeat(2);
   process.env.FRAUD_API_URL = "https://fraud.test"; process.env.FRAUD_API_KEY = "made-up-key"; process.env.NODE_ENV = "development";
   setTerminal(true);
 

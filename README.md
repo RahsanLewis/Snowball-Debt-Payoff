@@ -141,10 +141,11 @@ Every refresh (the Refresh button, automatic refreshes, and the scheduled pace c
 - **It never fails a refresh.** Scoring runs after cards, derived APRs, and balance history are saved, and waits at most 10 seconds. If the detector is down, slow, or answers with an error, the log says so by kind alone (`fraud scoring: not scored (timeout)`, `(unreachable)`, `(status 500)`, `(bad response)`) and the refresh finishes as usual, up to 10 seconds later.
 - **HTTPS only.** An `http` address is refused (`not scored (url is not https)`) unless the detector runs on the same computer (`localhost`, `127.0.0.1`, or `[::1]`). With only one of the two variables set, the log says `not scored (not configured)`; with neither, scoring is off and nothing is logged. More than 20,000 transactions (the detector's limit) aren't sent.
 
-To see which purchases were flagged while developing, also set `FRAUD_PRINT_ALERTS=true`. After the counts line, each alert is printed on its own line with its date (the day it was authorised, or posted when Plaid has no authorised date), merchant (Plaid's merchant name, or the statement text), amount, and fraud score:
+To see which purchases were flagged while developing, also set `FRAUD_PRINT_ALERTS=true`. After the counts line, each alert is printed with its date (the day it was authorised, or posted when Plaid has no authorised date), merchant (Plaid's merchant name, or the statement text), amount, and fraud score. A second line has Plaid's primary and detailed category, its confidence in them, and the payment channel, with `none` for anything Plaid didn't give (Plaid's own `UNKNOWN` confidence is printed as it is):
 
 ```text
 fraud alert: 2026-11-19  Made Up Jeweller  1250.00  score 0.97
+    GENERAL_MERCHANDISE > GENERAL_MERCHANDISE_ONLINE_MARKETPLACES  confidence HIGH  channel online
 ```
 
 It is off unless the value is exactly `true`, and it is for development only:

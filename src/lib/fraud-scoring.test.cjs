@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const { afterEach, beforeEach, test } = require("node:test");
 const { MAX_TRANSACTIONS, SCORING_TIMEOUT_MS, scoreTransactions, scoringLogLine } = require("./fraud-scoring.ts");
-const { alertLine, alertsPrintable, printAlerts } = require("./fraud-scoring.ts");
+const { alertDetailsLine, alertLine, alertsPrintable, printAlerts } = require("./fraud-scoring.ts");
 const { toCardTransaction } = require("./plaid.ts");
 
 // Every transaction here is made up. fetch is faked, so nothing leaves this process.
@@ -208,12 +208,34 @@ test("an alert line shows the date, merchant, amount, and score, without control
   assert.equal(alertLine({ date: "2026-11-19", merchant: " \n", amount: NaN, score: NaN }), "fraud alert: 2026-11-19  (no merchant)  ?  score ?");
 });
 
+test("an alert's details line shows its categories, confidence, and channel, with none for what Plaid didn't give", () => {
+  const category = { primary: "GENERAL_MERCHANDISE", detailed: "GENERAL_MERCHANDISE_ONLINE_MARKETPLACES", confidenceLevel: "HIGH" };
+  assert.equal(alertDetailsLine({ category, paymentChannel: "online" }), "    GENERAL_MERCHANDISE > GENERAL_MERCHANDISE_ONLINE_MARKETPLACES  confidence HIGH  channel online");
+  assert.equal(alertDetailsLine({ category: null, paymentChannel: "other" }), "    none > none  confidence none  channel other");
+  assert.equal(alertDetailsLine({ category: { ...category, confidenceLevel: null }, paymentChannel: null }), "    GENERAL_MERCHANDISE > GENERAL_MERCHANDISE_ONLINE_MARKETPLACES  confidence none  channel none");
+  assert.equal(alertDetailsLine({ category: { primary: "OTHER", detailed: null, confidenceLevel: "UNKNOWN" }, paymentChannel: "" }), "    OTHER > none  confidence UNKNOWN  channel none", "Plaid's own UNKNOWN isn't a missing value");
+  assert.equal(alertDetailsLine({ category: { primary: "BAD\u001b[31m", detailed: "LINE\nBREAK", confidenceLevel: "\u0007" }, paymentChannel: "in\rstore" }), "    BAD [31m > LINE BREAK  confidence none  channel in store");
+});
+
+test("each alert's details come from the transaction with its id, whatever order the detector answers in", async () => {
+  const travel = { primary: "TRAVEL", detailed: "TRAVEL_FLIGHTS", confidence_level: "LOW" };
+  fakeFetch(() => reply(200, { purchases: [{ transaction_id: "txn-2", score: 0.98, alert: true }, { transaction_id: "txn-1", score: 0.96, alert: true }], skipped: [] }));
+  let found;
+  await scoreTransactions([purchase(), purchase({ transaction_id: "txn-2", amount: 900, payment_channel: "online", personal_finance_category: travel })], ["card-1"], undefined, (alerts) => { found = alerts; });
+  assert.deepEqual(found.map((alert) => [alert.amount, alert.score, alert.category.detailed, alert.category.confidenceLevel, alert.paymentChannel]),
+    [[900, 0.98, "TRAVEL_FLIGHTS", "LOW", "online"], [42.5, 0.96, "FOOD_AND_DRINK_GROCERIES", "HIGH", "in store"]]);
+});
+
 test("alerts are written straight to the terminal, never through console", () => {
   const logged = [], written = [];
   for (const method of Object.keys(realConsole)) console[method] = (...args) => logged.push(args.join(" "));
-  printAlerts([{ date: "2026-11-19", merchant: "Made Up Coffee", amount: 18.4, score: 0.97 }, { date: "2026-11-20", merchant: "Made Up Jeweller", amount: 1250, score: 0.99 }], (text) => written.push(text));
+  printAlerts([
+    { date: "2026-11-19", merchant: "Made Up Coffee", amount: 18.4, score: 0.97, category: { primary: "FOOD_AND_DRINK", detailed: "FOOD_AND_DRINK_COFFEE", confidenceLevel: "VERY_HIGH" }, paymentChannel: "in store" },
+    { date: "2026-11-20", merchant: "Made Up Jeweller", amount: 1250, score: 0.99, category: null, paymentChannel: null },
+  ], (text) => written.push(text));
   printAlerts([], (text) => written.push(text));
-  assert.deepEqual(written, ["fraud alert: 2026-11-19  Made Up Coffee  18.40  score 0.97\nfraud alert: 2026-11-20  Made Up Jeweller  1250.00  score 0.99\n"]);
+  assert.deepEqual(written, ["fraud alert: 2026-11-19  Made Up Coffee  18.40  score 0.97\n    FOOD_AND_DRINK > FOOD_AND_DRINK_COFFEE  confidence VERY_HIGH  channel in store\n"
+    + "fraud alert: 2026-11-20  Made Up Jeweller  1250.00  score 0.99\n    none > none  confidence none  channel none\n"]);
   assert.deepEqual(logged, [], "next dev copies console lines into a log file under .next");
 });
 
@@ -228,7 +250,8 @@ test("alert details are worked out only when asked for, from the transactions th
   const found = [];
   const outcome = await scoreTransactions(sent, ["card-1"], undefined, (alerts) => found.push(alerts));
   assert.deepEqual(outcome, { ok: true, scored: 3, skipped: 1, alerts: 2 }, "the counts are the same with or without details");
-  assert.deepEqual(found, [[{ date: "2026-03-09", merchant: "MADE UP JEWELLER 9", amount: 1250, score: 0.97 }]], "the posted date and statement text stand in when Plaid has no authorised date or merchant name");
+  assert.deepEqual(found, [[{ date: "2026-03-09", merchant: "MADE UP JEWELLER 9", amount: 1250, score: 0.97,
+    category: { primary: "FOOD_AND_DRINK", detailed: "FOOD_AND_DRINK_GROCERIES", confidenceLevel: "HIGH" }, paymentChannel: "in store" }]], "the posted date and statement text stand in when Plaid has no authorised date or merchant name");
   fakeFetch(() => reply(200, detectorAnswer));
   assert.deepEqual(await scoreTransactions(sent, ["card-1"]), outcome);
   fakeFetch(() => reply(500, {}));
