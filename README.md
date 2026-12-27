@@ -20,7 +20,7 @@ Snowball is a local web app prototype for people who want a clearer picture of t
 - Optionally get **pace emails**: one when you fall behind (once per slip) and one for each milestone, with no amounts, card names, or bank names in them. A scheduled daily check sends them; they're on by default once set up, with a switch on the **Account** page and an unsubscribe link in every email.
 - Where a [fraud detector](#fraud-scoring-and-alerts-optional) is set up, see **alerts**: recent purchases flagged for review, each with a plain-English explanation, at the top of the Cards home page. Answer **I recognize this** or **I don't recognize this**; the second says to call the number on the card, since Snowball can't dispute a charge. The **Alerts** page, linked from Account, lists them all and lets an answer be changed. A flag never means confirmed fraud.
 - Find calculation assumptions, data notes, and session limitations on the **About** page and in small (i) and * info pop-ups instead of on the main screens.
-- Signed-out visitors get a landing page: what Snowball does, a preview of the home page drawn with sample numbers (labelled as an example), how it works in three steps, and how it handles bank data. On wide screens the sign-in, sign-up, and password pages show the form beside a brand panel.
+- Signed-out visitors get a landing page: what Snowball does, a preview of the home page drawn with sample numbers (labelled as an example), a link to the demo, how it works in three steps, and how it handles bank data. On wide screens the sign-in, sign-up, and password pages show the form beside a brand panel.
 - Try the public **demo** at `/demo` without an account: the real screens and calculations over made-up banks, cards, and purchases, with a payoff plan that has fallen behind and a flagged purchase to answer. See [Public demo](#public-demo).
 - Use a black-and-white interface with blue as the accent (buttons, links, selection, charts, and the logo): a sidebar on wide screens and a bottom tab bar on phones, figures and lists set straight on the page and divided by hairlines rather than boxed (only controls, notices, and pop-ups keep an edge), the Plus Jakarta Sans typeface, and automatic light and dark mode. It respects the system's reduced-motion setting.
 
@@ -178,6 +178,8 @@ All four variables are read only on the server.
 - **Changes** stay in that browser's local storage under `snowball.demo.`, apart from the real app's saved choices. **Reset demo** removes them.
 - **The day never moves.** The demo always takes place on the day its fraud results were made, because the detector's text names a date. The banner says which day.
 - **The fraud results are real but saved.** `src/demo/saved-alerts.json` holds what the detector answered about the demo's made-up purchases: one it flagged and an ordinary one it left alone. The purchases were written to show one of each, so they say nothing about accuracy. The detector was trained on simulated data.
+
+**Hosting it by itself**: with no environment variables at all, `npm run build` and `npx next start` serve the landing page, About, and the demo. The landing page then offers only the demo, private and sign-in pages lead back to it, and every API route answers 401 (the pace check, 404). Sign-in counts as set up only when both Supabase values are set at build time, so a build missing one also shows this version of the landing page.
 
 To make the results again, with the detector running on this computer with LLM credentials:
 
@@ -346,8 +348,10 @@ snowball/
 │   │   ├── detector-results.tsx         # The flagged purchase beside the one left alone
 │   │   ├── demo.test.cjs                # Saved results, frozen day, visitor changes, storage, and reset tests
 │   │   └── isolation.test.cjs           # Nothing the demo loads can reach the real app's services
-│   ├── proxy.ts                         # Session refresh and private-page redirects
+│   ├── proxy.ts                         # Session refresh and private-page redirects; skips the demo
 │   └── lib/
+│       ├── accounts.ts                  # Whether sign-in is set up
+│       ├── no-settings.test.cjs         # Without settings, and the demo's requests skipping sign-in, tests
 │       ├── auth.ts                      # Current user, redirect safety, auth error messages
 │       ├── auth.test.cjs                # Auth helper tests
 │       ├── balance-history.ts           # Rebuilt balances, balance changes, and chart series
@@ -394,6 +398,7 @@ snowball/
 │       ├── summary.ts                   # Total owed, next payment due, credit use, and debt split
 │       ├── summary.test.cjs             # Total owed, next payment, credit use, and debt split tests
 │       └── types.ts
+├── scripts/check-demo.mjs           # Builds and serves a copy with no settings and checks the demo
 ├── scripts/save-demo-alerts.mjs     # Runs the demo's purchases through a local fraud detector and saves its answers
 ├── scripts/try-fraud-detector.mjs   # Dev only: made-up purchases through a local fraud detector
 ├── docs/agents/                     # Agent skill settings: issue tracker, triage labels, domain docs
@@ -427,6 +432,7 @@ Automated tests cover origin validation, payoff calculations (hand-worked daily-
 Available checks, subject to the approval workflow:
 
 - `node --conditions=react-server --experimental-transform-types --test src/lib/*.test.cjs src/demo/*.test.cjs` — local unit and API tests; transforms TypeScript in memory.
+- `node scripts/check-demo.mjs` — builds a temporary copy with no settings, serves it with outgoing connections blocked, and opens the demo; deletes the copy afterwards. The build downloads the font from Google Fonts.
 - `npm run typecheck` — TypeScript validation without incremental cache output.
 - `npm run build` — production compilation; writes `.next/`, may update generated Next.js typings, and downloads the Plus Jakarta Sans font files from Google Fonts.
 - `npm run dev` — local browser walkthrough over HTTPS; writes development output to `.next/` and certificates to `certificates/` (first run asks to trust a local certificate authority), and calls Supabase when signing in and Plaid Production (your real banks) when connecting, refreshing (including automatic refreshes when the app is opened and a bank is due), or disconnecting.

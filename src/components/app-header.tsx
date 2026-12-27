@@ -38,13 +38,15 @@ function MainNav({ links }: { links: NavLink[] }) {
   </header>;
 }
 
-// Signed in: the three destinations. Signed out: the logo and a sign-in link.
-export function AppHeader({ signedIn }: { signedIn: boolean }) {
+// Signed in: the three destinations. Signed out: the logo and a sign-in link, or a link to the demo
+// where there is no sign-in.
+export function AppHeader({ signedIn, accounts }: { signedIn: boolean; accounts: boolean }) {
   const pathname = usePathname();
   if (signedIn) return <MainNav links={[cards, plan, account]} />;
   return <header className="nav">
     <Brand />
-    {!pathname.startsWith("/sign-in") && <Link className="link-text" href="/sign-in">Sign in</Link>}
+    {!accounts ? <Link className="link-text" href="/demo">Try the demo</Link>
+      : !pathname.startsWith("/sign-in") && <Link className="link-text" href="/sign-in">Sign in</Link>}
   </header>;
 }
 
