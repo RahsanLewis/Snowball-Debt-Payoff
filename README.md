@@ -20,7 +20,8 @@ Snowball is a local web app prototype for people who want a clearer picture of t
 - Optionally get **pace emails**: one when you fall behind (once per slip) and one for each milestone, with no amounts, card names, or bank names in them. A scheduled daily check sends them; they're on by default once set up, with a switch on the **Account** page and an unsubscribe link in every email.
 - Where a [fraud detector](#fraud-scoring-and-alerts-optional) is set up, see **alerts**: recent purchases flagged for review, each with a plain-English explanation, at the top of the Cards home page. Answer **I recognize this** or **I don't recognize this**; the second says to call the number on the card, since Snowball can't dispute a charge. The **Alerts** page, linked from Account, lists them all and lets an answer be changed. A flag never means confirmed fraud.
 - Find calculation assumptions, data notes, and session limitations on the **About** page and in small (i) and * info pop-ups instead of on the main screens.
-- Signed-out visitors get a landing page: what Snowball does, a preview of the home page drawn with sample numbers (labelled as an example), how it works in three steps, and how it handles bank data. On wide screens the sign-in, sign-up, and password pages show the form beside a brand panel.
+- Signed-out visitors get a landing page: what Snowball does, a preview of the home page drawn with sample numbers (labelled as an example), a link to the demo, how it works in three steps, and how it handles bank data. On wide screens the sign-in, sign-up, and password pages show the form beside a brand panel.
+- Try the public **demo** at `/demo` without an account: the real screens and calculations over made-up banks, cards, and purchases, with a payoff plan that has fallen behind and a flagged purchase to answer. See [Public demo](#public-demo).
 - Use a black-and-white interface with blue as the accent (buttons, links, selection, charts, and the logo): a sidebar on wide screens and a bottom tab bar on phones, figures and lists set straight on the page and divided by hairlines rather than boxed (only controls, notices, and pop-ups keep an edge), the Plus Jakarta Sans typeface, and automatic light and dark mode. It respects the system's reduced-motion setting.
 
 ## Tech Stack
@@ -169,6 +170,26 @@ It is off unless the value is exactly `true`, and it is for development only:
 
 All four variables are read only on the server.
 
+### Public demo
+
+`/demo` shows the app to anyone, with no sign-up and no setup. It draws the same components and runs the same calculations as the real app; only the source of the data differs (`src/components/app-source.tsx`). Everything runs in the visitor's browser: the demo never calls Plaid, the database, Supabase, the fraud detector, or an LLM, and never reads who is signed in.
+
+- **What works**: the plan slider and saving a plan, pace and the catch-up payment, answering the alert, sorting, and disconnecting a bank. **Connect card** and **Refresh** only explain what they do in the real app. The made-up banks don't share statements.
+- **Changes** stay in that browser's local storage under `snowball.demo.`, apart from the real app's saved choices. **Reset demo** removes them.
+- **The day never moves.** The demo always takes place on the day its fraud results were made, because the detector's text names a date. The banner says which day.
+- **The fraud results are real but saved.** `src/demo/saved-alerts.json` holds what the detector answered about the demo's made-up purchases: one it flagged and an ordinary one it left alone. The purchases were written to show one of each, so they say nothing about accuracy. The detector was trained on simulated data.
+
+**Hosting it by itself**: with no environment variables at all, `npm run build` and `npx next start` serve the landing page, About, and the demo. The landing page then offers only the demo, private and sign-in pages lead back to it, and every API route answers 401 (the pace check, 404). Sign-in counts as set up only when both Supabase values are set at build time, so a build missing one also shows this version of the landing page.
+
+To make the results again, with the detector running on this computer with LLM credentials:
+
+```bash
+node --env-file=.env.local scripts/save-demo-alerts.mjs               # moves the demo to today
+node --env-file=.env.local scripts/save-demo-alerts.mjs --score-only  # free: scores only, saves nothing
+```
+
+Saving makes 2 paid LLM requests. The script saves nothing unless exactly the one unusual purchase is flagged and the LLM (not the template) wrote the text. Commit the file and never edit it: tests fail if it was edited, or if the made-up purchases in `src/demo/ledger.ts` changed since the detector saw them.
+
 ### Supabase setup
 
 Snowball requires a Supabase project for sign-in and for storing each user's connections and payoff plan in Postgres.
@@ -273,44 +294,64 @@ snowball/
 │   │   │   └── plaid/
 │   │   │       ├── exchange/route.ts     # Exchange tokens and fetch details
 │   │   │       └── link-token/route.ts   # Link tokens for new banks, asking for everything at once
-│   │   ├── (auth)/
-│   │   │   ├── actions.ts               # Server Actions: sign in/up, Google, reset, sign out
-│   │   │   ├── sign-in/page.tsx
-│   │   │   ├── sign-up/page.tsx
-│   │   │   ├── forgot-password/page.tsx
-│   │   │   └── reset-password/page.tsx  # Choose a new password (needs a session)
 │   │   ├── auth/
 │   │   │   ├── callback/route.ts        # Finishes Google sign-in
 │   │   │   └── confirm/route.ts         # Email confirmation and reset links
-│   │   ├── about/page.tsx               # Assumptions, pace, data, flagged purchases, bank connections, and account notes
-│   │   ├── account/page.tsx             # Email, sign-in method, pace emails switch, change password, Alerts, About, sign out
-│   │   ├── alerts/page.tsx              # Every alert and its answer
-│   │   ├── cards/
-│   │   │   ├── page.tsx                 # Redirects older /cards links home
-│   │   │   └── [id]/page.tsx            # One card's details and disconnect
-│   │   ├── oauth/page.tsx               # Return page for OAuth banks; Link resumes here
-│   │   ├── plan/page.tsx                # Payoff plan calculator
+│   │   ├── (site)/                      # The real app; the folder isn't part of any address
+│   │   │   ├── (auth)/
+│   │   │   │   ├── actions.ts           # Server Actions: sign in/up, Google, reset, sign out
+│   │   │   │   ├── sign-in/page.tsx
+│   │   │   │   ├── sign-up/page.tsx
+│   │   │   │   ├── forgot-password/page.tsx
+│   │   │   │   └── reset-password/page.tsx # Choose a new password (needs a session)
+│   │   │   ├── about/page.tsx           # Assumptions, pace, data, flagged purchases, bank connections, and account notes
+│   │   │   ├── account/page.tsx         # Email, sign-in method, pace emails switch, change password, Alerts, About, sign out
+│   │   │   ├── alerts/page.tsx          # Every alert and its answer
+│   │   │   ├── cards/
+│   │   │   │   ├── page.tsx             # Redirects older /cards links home
+│   │   │   │   └── [id]/page.tsx        # One card's details and disconnect
+│   │   │   ├── oauth/page.tsx           # Return page for OAuth banks; Link resumes here
+│   │   │   ├── plan/page.tsx            # Payoff plan calculator
+│   │   │   ├── layout.tsx               # Who is signed in, navigation, status line, footer, shared connection state
+│   │   │   └── page.tsx                 # Cards home page, or landing when signed out
+│   │   ├── (demo)/demo/                 # The public demo's pages: Home, cards/[id], plan, alerts, how-it-works, about
 │   │   ├── globals.css                  # Design tokens, light/dark themes, components
-│   │   ├── layout.tsx                   # Fonts, navigation, status line, footer, shared connection state
-│   │   └── page.tsx                     # Cards home page, or landing when signed out
+│   │   ├── layout.tsx                   # Fonts and page title only
+│   │   └── not-found.tsx                # Unknown addresses
 │   ├── db/
 │   │   ├── client.ts                    # Server-only Postgres connection (Drizzle)
 │   │   └── schema.ts                    # Tables, row-level security, foreign keys
 │   ├── components/
+│   │   ├── about.tsx                    # What the About page says
+│   │   ├── app-source.tsx               # Where screens get the plan, pace, statements, today's date, and link addresses
+│   │   ├── site-source.ts               # The real app's source: the API
 │   │   ├── app-header.tsx               # Logo and navigation: sidebar, or top bar and bottom tab bar
 │   │   ├── auth-form.tsx                # Shared sign-in page frame, form, and Google button
 │   │   ├── balance-change.tsx           # Balance change label that switches between % and $
 │   │   ├── cards.tsx                    # Card list with each card's share of the debt, sorting, card detail, statements
 │   │   ├── charts.tsx                   # Balance history, payoff projection, and pace charts, credit use bar
-│   │   ├── connections-provider.tsx     # Shared connections and alerts, Plaid Link (and OAuth resume), status messages
+│   │   ├── connections-context.tsx      # The connections and alerts every screen reads, and the status line
+│   │   ├── connections-provider.tsx     # Loads and changes connections and alerts, Plaid Link (and OAuth resume)
 │   │   ├── dashboard.tsx                # Cards home page: open alerts, total and its history, next payment, plan summary, cards
 │   │   ├── fraud-alerts.tsx             # Alert cards, the home page's open alerts, and the full list
 │   │   ├── info-tip.tsx                 # (i) and * info pop-ups
 │   │   ├── landing.tsx                  # Signed-out home: pitch, sample preview, how it works, data handling
 │   │   ├── oauth-return.tsx             # OAuth return status, or an expired-connection message
 │   │   └── payoff-plan.tsx              # Payment slider, month picker, live estimate, payoff projection, pace and milestones, plan summary
-│   ├── proxy.ts                         # Session refresh and private-page redirects
+│   ├── demo/
+│   │   ├── ledger.ts                    # The made-up banks, cards, and a year of purchases, payments, and interest
+│   │   ├── accounts.ts                  # The demo's cards, balance history, and saved plan, worked out by the app's own code
+│   │   ├── demo.ts                      # A visitor's changes, kept in their browser, and the demo's data source
+│   │   ├── provider.tsx                 # The demo's banner, navigation, notes, and reset
+│   │   ├── results.ts                   # Reads the saved detector results
+│   │   ├── saved-alerts.json            # The fraud detector's saved answers; written by a script, never edited
+│   │   ├── detector-results.tsx         # The flagged purchase beside the one left alone
+│   │   ├── demo.test.cjs                # Saved results, frozen day, visitor changes, storage, and reset tests
+│   │   └── isolation.test.cjs           # Nothing the demo loads can reach the real app's services
+│   ├── proxy.ts                         # Session refresh and private-page redirects; skips the demo
 │   └── lib/
+│       ├── accounts.ts                  # Whether sign-in is set up
+│       ├── no-settings.test.cjs         # Without settings, and the demo's requests skipping sign-in, tests
 │       ├── auth.ts                      # Current user, redirect safety, auth error messages
 │       ├── auth.test.cjs                # Auth helper tests
 │       ├── balance-history.ts           # Rebuilt balances, balance changes, and chart series
@@ -349,6 +390,7 @@ snowball/
 │       ├── payoff-plan.test.cjs         # Calculator, ranking, and projection tests
 │       ├── payoff-plan-api.test.cjs     # API, sign-in requirement, and user isolation tests
 │       ├── connections-api.test.cjs     # Connect, refresh, automatic refresh, disconnect, and failure-handling tests
+│       ├── save-plan.ts                 # What saving a plan means: estimate, frozen projection, journey, out-of-date rule
 │       ├── store.ts                     # Account data in Postgres: connections, balance history, fraud alerts, payoff plan, pace emails sent, settings, account lock
 │       ├── store.test.cjs               # Account lock, encryption-at-rest, saved access, and migration tests
 │       ├── test-db.cjs                  # Test helper: PGlite with the real migrations
@@ -356,6 +398,8 @@ snowball/
 │       ├── summary.ts                   # Total owed, next payment due, credit use, and debt split
 │       ├── summary.test.cjs             # Total owed, next payment, credit use, and debt split tests
 │       └── types.ts
+├── scripts/check-demo.mjs           # Builds and serves a copy with no settings and checks the demo
+├── scripts/save-demo-alerts.mjs     # Runs the demo's purchases through a local fraud detector and saves its answers
 ├── scripts/try-fraud-detector.mjs   # Dev only: made-up purchases through a local fraud detector
 ├── docs/agents/                     # Agent skill settings: issue tracker, triage labels, domain docs
 ├── docs/adr/                        # Architecture decision records (0001: pace against a projection frozen at save)
@@ -387,7 +431,8 @@ Automated tests cover origin validation, payoff calculations (hand-worked daily-
 
 Available checks, subject to the approval workflow:
 
-- `node --conditions=react-server --experimental-transform-types --test src/lib/*.test.cjs` — local unit and API tests; transforms TypeScript in memory.
+- `node --conditions=react-server --experimental-transform-types --test src/lib/*.test.cjs src/demo/*.test.cjs` — local unit and API tests; transforms TypeScript in memory.
+- `node scripts/check-demo.mjs` — builds a temporary copy with no settings, serves it with outgoing connections blocked, and opens the demo; deletes the copy afterwards. The build downloads the font from Google Fonts.
 - `npm run typecheck` — TypeScript validation without incremental cache output.
 - `npm run build` — production compilation; writes `.next/`, may update generated Next.js typings, and downloads the Plus Jakarta Sans font files from Google Fonts.
 - `npm run dev` — local browser walkthrough over HTTPS; writes development output to `.next/` and certificates to `certificates/` (first run asks to trust a local certificate authority), and calls Supabase when signing in and Plaid Production (your real banks) when connecting, refreshing (including automatic refreshes when the app is opened and a bank is due), or disconnecting.

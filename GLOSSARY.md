@@ -152,3 +152,11 @@ _Avoid_: Dispute, report, confirmation, feedback
 **Session**:
 A person's signed-in state with Snowball, from sign-in until sign-out or expiry.
 _Avoid_: Using it for saved account data
+
+**Demo**:
+The public copy of Snowball's screens over made-up banks, cards, and purchases, open to anyone without signing in. What a visitor changes stays in their browser.
+_Avoid_: Sandbox (that is Plaid's), trial, guest mode; example alerts are a separate thing for developers
+
+**Demo day**:
+The one day on which the demo always takes place: the day the fraud detector's saved results were made, because their text names a date.
+_Avoid_: Today, current date, snapshot date

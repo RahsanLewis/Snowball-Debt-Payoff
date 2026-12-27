@@ -5,8 +5,14 @@ import { createClient } from "@/lib/supabase/server";
 export type User = { id: string; email: string | null; providers: string[] };
 
 // getClaims verifies the access token's signature, unlike getSession, which trusts the cookie.
+// Without Supabase settings nobody can be signed in; any other failure still throws.
 export async function currentUser(): Promise<User | null> {
-  const supabase = await createClient();
+  let supabase;
+  try { supabase = await createClient(); }
+  catch (error) {
+    if (error instanceof Error && error.message === "SUPABASE_NOT_CONFIGURED") return null;
+    throw error;
+  }
   const { data, error } = await supabase.auth.getClaims();
   const claims = data?.claims;
   if (error || !claims || typeof claims.sub !== "string" || !claims.sub) return null;

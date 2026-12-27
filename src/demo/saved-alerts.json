@@ -1,0 +1,34 @@
+{
+  "day": "2026-12-27",
+  "scored": 254,
+  "skipped": 104,
+  "alerts": 1,
+  "flagged": {
+    "transaction_id": "demo-everyday-large-online",
+    "score": 0.9039568901062012,
+    "alert": true,
+    "not_enough_history": false,
+    "habit_rule_applied": false
+  },
+  "ordinary": {
+    "transaction_id": "demo-everyday-usual-groceries",
+    "score": 0.00004989673107047565,
+    "alert": false,
+    "not_enough_history": false,
+    "habit_rule_applied": false
+  },
+  "explanation": {
+    "transaction_id": "demo-everyday-large-online",
+    "status": "explained",
+    "alert_text": "Your $1,150.00 online shopping charge on Saturday, December 26, 2026 was flagged for review. It was flagged because of its amount, because it was made online, and because this charge plus your purchases on this card on the previous calendar day comes to 51.9 times your usual daily spend on this card. Your purchases on this card over the previous 7 calendar days, which came to $178.95, were also a factor. Please check whether you recognize this charge.",
+    "reasons": [
+      "The charge was $1,150.00.",
+      "This charge plus your purchases on this card on the previous calendar day comes to 51.9 times your usual daily spend on this card.",
+      "The charge was made online.",
+      "Your purchases on this card came to $178.95 over the previous 7 calendar days."
+    ],
+    "written_by": "llm"
+  },
+  "sentSha256": "c42ac74a3d579ce5790bdb5859deac47b771887ca755197984771e5196291ba6",
+  "savedSha256": "a2b385b9535b49efa9bec7d6c6392655296947d96a442f5fa87387febdfceda8"
+}

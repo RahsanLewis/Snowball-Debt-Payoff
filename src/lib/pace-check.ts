@@ -1,22 +1,17 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { appUrl } from "@/lib/auth";
-import { cardKey, utcDay } from "@/lib/balance-history";
+import { utcDay } from "@/lib/balance-history";
 import { behindEmail, milestoneEmail, type Email, type OutgoingEmail } from "@/lib/email";
 import { paceView, slipStart, type Milestone, type PaceView } from "@/lib/pace";
 import { addMonths, monthKey } from "@/lib/payoff-plan";
 import { anyDueForRefresh } from "@/lib/refresh";
+import { cardSetKey, isCurrentPlan } from "@/lib/save-plan";
 import { claimPaceEmail, getPayoffPlan, listBalanceHistory, listConnections, listPlanHolders, paceEmailsEnabled, releasePaceEmail, unsubscribeTokenFor, withAccountLock } from "@/lib/store";
 import type { Connection, PayoffPlan } from "@/lib/types";
 
-// Identifies the set of cards a plan was saved with. Balances, rates, and dates aren't part of it:
-// those changes are what pace measures.
-export function cardSetFingerprint(connections: Connection[]): string {
-  return createHash("sha256").update(JSON.stringify(connections.flatMap(({ id, cards }) => cards.map((card) => cardKey(id, card.id))).sort())).digest("hex");
-}
-
-// Plans from earlier calculators (manual entry, then monthly interest) must be recalculated.
-export const isCurrentPlan = (plan: PayoffPlan | null): plan is PayoffPlan => !!plan && (plan.version === 3 || plan.version === 4);
+// The stored form of the set of cards a plan was saved with.
+export const cardSetFingerprint = (connections: Connection[]): string => createHash("sha256").update(cardSetKey(connections)).digest("hex");
 
 // One person's pace on a day, from their saved plan, cards, and balance history.
 export async function paceFor(userId: string, now: Date): Promise<{ plan: PayoffPlan | null; view: PaceView }> {

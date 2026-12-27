@@ -2,7 +2,7 @@
 
 import { useActionState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
-import type { FormState } from "@/app/(auth)/actions";
+import type { FormState } from "@/app/(site)/(auth)/actions";
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 type Field = { name: string; label: string; type: "email" | "password"; autoComplete: string; minLength?: number };

@@ -47,8 +47,9 @@ function Preview() {
   </figure>;
 }
 
-// Signed-out home: what Snowball does, how it works, how it handles data, and the two ways in.
-export function Landing() {
+// Signed-out home: what Snowball does, how it works, how it handles data, and the ways in. accounts:
+// whether sign-in is set up here; without it the public demo is the only way in.
+export function Landing({ accounts }: { accounts: boolean }) {
   return <div className="landing">
     <section className="landing-hero">
       <div>
@@ -56,9 +57,13 @@ export function Landing() {
         <h1>All your card debt in one place.</h1>
         <p className="lede muted">See what you owe across your credit cards and get a plan to pay it off.</p>
         <div className="actions">
-          <Link className="primary large" href="/sign-up">Create account</Link>
-          <Link className="secondary large" href="/sign-in">Sign in</Link>
+          {accounts ? <>
+            <Link className="primary large" href="/sign-up">Create account</Link>
+            <Link className="secondary large" href="/sign-in">Sign in</Link>
+            <Link className="secondary large" href="/demo">Try the demo</Link>
+          </> : <Link className="primary large" href="/demo">Try the demo</Link>}
         </div>
+        <p className="muted landing-note">{accounts ? "The demo needs no account and uses made-up data." : "No account needed, and all the data is made up. Accounts aren’t available on this copy of Snowball."}</p>
       </div>
       <Preview />
     </section>
@@ -81,7 +86,7 @@ export function Landing() {
     </section>
     <section className="landing-cta hero-panel">
       <h2>See your debt-free month.</h2>
-      <Link className="secondary large" href="/sign-up">Create account</Link>
+      {accounts ? <Link className="secondary large" href="/sign-up">Create account</Link> : <Link className="secondary large" href="/demo">Try the demo</Link>}
     </section>
   </div>;
 }

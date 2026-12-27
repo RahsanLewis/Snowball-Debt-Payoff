@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { usePlaidLink } from "react-plaid-link";
 import type { PlaidLinkOnSuccessMetadata } from "react-plaid-link";
@@ -8,6 +8,9 @@ import type { BalanceHistoryView } from "@/lib/balance-history";
 import { anyDueForRefresh } from "@/lib/refresh";
 import { fetchJson, PAGE_LOAD_TIMEOUT_MS } from "@/lib/fetch-json";
 import type { AlertChange, Connection, DashboardData, FraudAlert } from "@/lib/types";
+import { AppSourceContext } from "./app-source";
+import { ConnectionsContext, type Connections, type Message } from "./connections-context";
+import { siteSource } from "./site-source";
 
 // Writes call Plaid and may take a while, so they have no timeout; reads pass load.
 async function api<T>(path: string, method = "GET", body?: unknown, load = false): Promise<T> {
@@ -61,34 +64,6 @@ function LinkFlow({ token, receivedRedirectUri, onSuccess, onExit }: {
 const ALERT_POLL_MS = 5_000, ALERT_POLLS = 12;
 
 const AUTO_REFRESH_BUSY = "Updating card details";
-
-// A success message belongs to one page, so it disappears when the user navigates away.
-type Message = { text: string; path: string };
-type Connections = {
-  data: DashboardData;
-  // Balance changes and chart series for the current connections; null until loaded or when they can't be.
-  changes: BalanceHistoryView | null;
-  // Purchases flagged for review; null until loaded. alertsError: the last load failed.
-  alerts: FraudAlert[] | null;
-  alertsError: boolean;
-  answerAlert: (id: string, change: AlertChange) => Promise<void>;
-  loading: boolean;
-  busy: string | null;
-  message: Message | null;
-  error: string;
-  disabled: boolean;
-  connect: () => Promise<void>;
-  refresh: () => Promise<boolean>;
-  disconnect: (id: string) => Promise<boolean>;
-};
-
-const ConnectionsContext = createContext<Connections | null>(null);
-
-export function useConnections(): Connections {
-  const value = useContext(ConnectionsContext);
-  if (!value) throw new Error("useConnections must be used inside ConnectionsProvider.");
-  return value;
-}
 
 // Loads connections only for a signed-in user, and clears them on sign-out.
 export function ConnectionsProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
@@ -263,19 +238,8 @@ export function ConnectionsProvider({ enabled, children }: { enabled: boolean; c
     data, changes, alerts, alertsError, answerAlert, loading, busy, message, error, disabled: loading || busy !== null,
     connect, refresh: () => update("POST"), disconnect: (id) => update("DELETE", id),
   };
-  return <ConnectionsContext.Provider value={value}>
+  return <AppSourceContext.Provider value={siteSource}><ConnectionsContext.Provider value={value}>
     {children}
     {link && <LinkFlow key={link.receivedRedirectUri ?? link.token} token={link.token} receivedRedirectUri={link.receivedRedirectUri} onSuccess={linked} onExit={finishLink} />}
-  </ConnectionsContext.Provider>;
-}
-
-// One status line for the whole app: progress and page-specific messages, plus persistent errors.
-export function StatusLine() {
-  const { busy, message, error } = useConnections();
-  const pathname = usePathname();
-  const text = busy ? `${busy}…` : message?.path === pathname ? message.text : "";
-  return <>
-    <p className="status" role="status">{text}</p>
-    {error && <p className="notice error" role="alert">{error}</p>}
-  </>;
+  </ConnectionsContext.Provider></AppSourceContext.Provider>;
 }

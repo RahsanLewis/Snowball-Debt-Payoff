@@ -1,28 +1,27 @@
 "use client";
 
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { cardKey } from "@/lib/balance-history";
-import { fetchJson, PAGE_LOAD_TIMEOUT_MS } from "@/lib/fetch-json";
 import { dueDate, money } from "@/lib/format";
 import { graceAtStart } from "@/lib/payoff-plan";
 import { formatSort, parseSort, SORT_KEYS, sortCards, sortDetail, type CardSort, type SortKey } from "@/lib/sort-cards";
 import { dateKey, debtSplit } from "@/lib/summary";
 import type { Card, Connection, StatementSummary } from "@/lib/types";
+import { AppLink, useAppSource } from "./app-source";
 import { BalanceChange } from "./balance-change";
 import { BalanceHistoryChart, cardShade, CreditUseBar, creditUseLabel } from "./charts";
-import { useConnections } from "./connections-provider";
+import { useConnections } from "./connections-context";
 import { InfoTip } from "./info-tip";
 
 const cardHref = (id: string) => `/cards/${encodeURIComponent(id)}`;
 
 // Whether the card's latest statement leaves it in a grace period, as plans see it.
-function graceLabel(card: Card): string | null {
+function graceLabel(card: Card, now: Date): string | null {
   const statement = card.statement;
   if (!statement?.closedOn) return null;
   if (statement.paidSince === null || statement.interestCharged === null) return "Unknown without transaction access, so plans charge interest";
-  const state = graceAtStart(statement, new Date());
+  const state = graceAtStart(statement, now);
   if (state.grace && state.awaitingDue) return `Yes, if the statement is paid in full by ${dueDate(statement.dueOn)}`;
   if (state.grace) return "Yes";
   return statement.interestCharged ? "No: the last statement charged interest" : "No: the last statement wasn’t paid in full";
@@ -49,38 +48,41 @@ function aprLabel(type: string): string {
 }
 
 // The chosen sort, remembered in this browser. If it can't be saved, it applies for this visit only.
-const SORT_KEY = "snowball.cardSort";
 const SORT_LABELS: Record<SortKey, string> = { bank: "Bank", balance: "Balance", apr: "APR", due: "Due date" };
 const sortListeners = new Set<() => void>();
-let unsavedSort: string | null = null;
+// By storage key, since the demo keeps its own choice.
+const unsavedSorts = new Map<string, string>();
 
-function readSort(): string | null {
-  if (unsavedSort !== null) return unsavedSort;
-  try { return window.localStorage.getItem(SORT_KEY); } catch { return null; }
-}
-function saveSort(sort: CardSort) {
-  const raw = formatSort(sort);
-  try { window.localStorage.setItem(SORT_KEY, raw); unsavedSort = null; } catch { unsavedSort = raw; }
-  sortListeners.forEach((listener) => listener());
-}
-function subscribeSort(listener: () => void) {
-  sortListeners.add(listener);
-  const onStorage = (event: StorageEvent) => { if (event.key === SORT_KEY) listener(); };
-  window.addEventListener("storage", onStorage);
-  return () => { sortListeners.delete(listener); window.removeEventListener("storage", onStorage); };
+function useSavedSort(): [CardSort, (sort: CardSort) => void] {
+  const key = `${useAppSource().prefsPrefix}.cardSort`;
+  const raw = useSyncExternalStore((listener) => {
+    sortListeners.add(listener);
+    const onStorage = (event: StorageEvent) => { if (event.key === key) listener(); };
+    window.addEventListener("storage", onStorage);
+    return () => { sortListeners.delete(listener); window.removeEventListener("storage", onStorage); };
+  }, () => {
+    const unsaved = unsavedSorts.get(key);
+    if (unsaved !== undefined) return unsaved;
+    try { return window.localStorage.getItem(key); } catch { return null; }
+  }, () => null);
+  return [parseSort(raw), (sort) => {
+    const next = formatSort(sort);
+    try { window.localStorage.setItem(key, next); unsavedSorts.delete(key); } catch { unsavedSorts.set(key, next); }
+    sortListeners.forEach((listener) => listener());
+  }];
 }
 
-function SortControl({ sort }: { sort: CardSort }) {
+function SortControl({ sort, onChange }: { sort: CardSort; onChange: (sort: CardSort) => void }) {
   const [first, last] = sort.key === "due" ? ["Soonest first", "Latest first"] : ["Highest first", "Lowest first"];
   const [current, other] = sort.reversed ? [last, first] : [first, last];
   const ascending = (sort.key === "due") !== sort.reversed;
   return <div className="sort">
     <label htmlFor="card-sort">Sort by</label>
-    <select id="card-sort" value={sort.key} onChange={(event) => saveSort({ key: event.target.value as SortKey, reversed: false })}>
+    <select id="card-sort" value={sort.key} onChange={(event) => onChange({ key: event.target.value as SortKey, reversed: false })}>
       {SORT_KEYS.map((key) => <option key={key} value={key}>{SORT_LABELS[key]}</option>)}
     </select>
     {sort.key !== "bank" && <button type="button" className="sort-order" title={current} aria-label={`${current}. Switch to ${other.toLowerCase()}`}
-      onClick={() => saveSort({ ...sort, reversed: !sort.reversed })}><span aria-hidden="true">{ascending ? "↑" : "↓"}</span></button>}
+      onClick={() => onChange({ ...sort, reversed: !sort.reversed })}><span aria-hidden="true">{ascending ? "↑" : "↓"}</span></button>}
   </div>;
 }
 
@@ -102,7 +104,7 @@ function CardRow({ connection, card, details, shares }: { connection: Connection
   return <li>
     <div className="row">
       <span className="card-art" aria-hidden="true" style={{ "--shade": cardShade(card) } as CSSProperties} />
-      <span className="row-main"><Link className="row-title row-link" href={cardHref(card.id)}>{card.name}</Link>{line && <span className="muted">{line}</span>}<CreditUseBar card={card} /></span>
+      <span className="row-main"><AppLink className="row-title row-link" href={cardHref(card.id)}>{card.name}</AppLink>{line && <span className="muted">{line}</span>}<CreditUseBar card={card} /></span>
       <span className="row-side">
         <span className="amount">{money(card.balance, card.currency)}</span>
         <BalanceChange comparison={changes?.cards[cardKey(connection.id, card.id)]} currency={card.currency} />
@@ -135,13 +137,14 @@ function InstitutionGroup({ connection, showCards, shares }: { connection: Conne
 // keeps the groups of institutions that have a problem or no cards, above it.
 export function CardGroups() {
   const { data } = useConnections();
-  const saved = parseSort(useSyncExternalStore(subscribeSort, readSort, () => null));
+  const { now } = useAppSource();
+  const [saved, saveSort] = useSavedSort();
   const sortable = data.connections.reduce((count, connection) => count + connection.cards.length, 0) > 1;
   const grouped = !sortable || saved.key === "bank";
-  const today = dateKey(new Date());
+  const today = dateKey(now());
   const shares = useMemo(() => debtShares(data.connections), [data.connections]);
   return <>
-    {sortable && <SortControl sort={saved} />}
+    {sortable && <SortControl sort={saved} onChange={saveSort} />}
     {data.connections.filter((connection) => grouped || connection.error || !connection.cards.length)
       .map((connection) => <InstitutionGroup key={connection.id} connection={connection} showCards={grouped} shares={shares} />)}
     {!grouped && <ul className="rows" aria-label={`Cards sorted by ${saved.key === "apr" ? "APR" : SORT_LABELS[saved.key].toLowerCase()}`}>
@@ -153,6 +156,7 @@ export function CardGroups() {
 
 export function CardDetail() {
   const { data, changes, loading, disabled, disconnect } = useConnections();
+  const { now, path } = useAppSource();
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -167,19 +171,20 @@ export function CardDetail() {
     setLeaving(true);
     const ok = await disconnect(connection.id);
     dialog.current?.close();
-    if (ok) router.push("/"); else setLeaving(false);
+    if (ok) router.push(path("/")); else setLeaving(false);
   }
 
   if (loading || leaving) return <p className="muted" role="status">{leaving ? "Disconnecting…" : "Loading…"}</p>;
   if (!connection || !card) return <div className="narrow">
-    <Link className="back" href="/"><span aria-hidden="true">‹</span> Cards</Link>
+    <AppLink className="back" href="/"><span aria-hidden="true">‹</span> Cards</AppLink>
     <h1 className="page-title">Card not found</h1>
     <p className="muted subtitle">It may have been disconnected, or the server restarted.</p>
   </div>;
 
+  const grace = graceLabel(card, now());
   const history = changes?.series.cards[cardKey(connection.id, card.id)] ?? [];
   return <div className="narrow">
-    <Link className="back" href="/"><span aria-hidden="true">‹</span> Cards</Link>
+    <AppLink className="back" href="/"><span aria-hidden="true">‹</span> Cards</AppLink>
     <section className="hero">
       <h1 className="page-title">{card.name}</h1>
       <p className="muted">{connection.institution}{card.mask ? ` · •••• ${card.mask}` : ""}</p>
@@ -211,7 +216,7 @@ export function CardDetail() {
         {!card.aprs.length && <div><dt>APR</dt><dd>{card.derivedApr ? <>{card.derivedApr.percentage.toLocaleString("en-US")}%<InfoTip mark="*" label="How this APR was worked out">
           {derivedNote(card, connection.institution).map((line) => <span key={line} className="info-line">{line}</span>)}
         </InfoTip></> : "Not provided"}</dd></div>}
-        {graceLabel(card) && <div><dt>Grace period</dt><dd>{graceLabel(card)}</dd></div>}
+        {grace && <div><dt>Grace period</dt><dd>{grace}</dd></div>}
         <div><dt>Credit limit</dt><dd>{money(card.creditLimit, card.currency)}</dd></div>
         {creditUseLabel(card) && <div><dt>Credit use</dt><dd className="use-detail">{creditUseLabel(card)}<CreditUseBar card={card} /></dd></div>}
       </dl>
@@ -245,6 +250,7 @@ const monthName = (statement: StatementSummary) =>
 
 // A card's statements from Plaid, shown only when its bank shares them.
 function Statements({ connection, card }: { connection: Connection; card: Card }) {
+  const { loadStatements, statementHref } = useAppSource();
   const allowed = connection.access.includes("statements");
   const [statements, setStatements] = useState<StatementSummary[] | null>(null);
   const [error, setError] = useState("");
@@ -253,12 +259,11 @@ function Statements({ connection, card }: { connection: Connection; card: Card }
     if (!allowed) return;
     let active = true;
     setStatements(null); setError("");
-    fetchJson<{ statements: StatementSummary[] }>(`/api/statements?connection=${encodeURIComponent(connection.id)}&card=${encodeURIComponent(card.id)}`,
-      { timeoutMs: PAGE_LOAD_TIMEOUT_MS, fallback: "Couldn’t load statements." })
-      .then((body) => { if (active) setStatements(body.statements); })
+    loadStatements(connection.id, card.id)
+      .then((found) => { if (active) setStatements(found); })
       .catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : "Couldn’t load statements."); });
     return () => { active = false; };
-  }, [allowed, connection.id, card.id]);
+  }, [allowed, connection.id, card.id, loadStatements]);
 
   if (!allowed) return null;
   return <section className="group">
@@ -267,7 +272,7 @@ function Statements({ connection, card }: { connection: Connection; card: Card }
       : statements === null ? <p className="muted" role="status">Loading statements…</p>
       : !statements.length ? <p className="muted">{connection.institution} didn’t provide statements for this card.</p>
       : <ul className="rows">{statements.map((statement) => <li key={statement.id}>
-        <a className="row" href={`/api/statements/${encodeURIComponent(connection.id)}/${encodeURIComponent(statement.id)}`} target="_blank" rel="noopener noreferrer">
+        <a className="row" href={statementHref(connection.id, statement.id)} target="_blank" rel="noopener noreferrer">
           <span className="row-main"><span className="row-title">{monthName(statement)}</span>{statement.datePosted && <span className="muted">Posted {dueDate(statement.datePosted)}</span>}</span>
           <span className="muted">PDF</span><span className="chev" aria-hidden="true">›</span>
         </a>

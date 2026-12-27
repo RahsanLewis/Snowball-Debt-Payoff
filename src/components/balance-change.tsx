@@ -3,41 +3,44 @@
 import { useSyncExternalStore } from "react";
 import { describeChange, type Comparison, type TotalComparison } from "@/lib/balance-history";
 import { money } from "@/lib/format";
+import { useAppSource } from "./app-source";
 
-// The unit every balance change uses, remembered in this browser. The key once also held a
+// The unit every balance change uses, remembered in this browser. What's saved once also held a
 // time frame, which is now ignored.
 type Unit = "percent" | "amount";
 type Prefs = { unit: Unit };
-const PREFS_KEY = "snowball.balanceChange";
 const DEFAULT_PREFS: Prefs = { unit: "percent" };
 const listeners = new Set<() => void>();
-let cached: { raw: string | null; prefs: Prefs } | null = null;
+// By storage key, since the demo keeps its own choice.
+const cached = new Map<string, { raw: string | null; prefs: Prefs }>();
 
-function readPrefs(): Prefs {
+function readPrefs(key: string): Prefs {
   let raw: string | null = null;
-  try { raw = window.localStorage.getItem(PREFS_KEY); } catch { /* storage blocked: use defaults */ }
-  if (cached?.raw === raw) return cached.prefs;
+  try { raw = window.localStorage.getItem(key); } catch { /* storage blocked: use defaults */ }
+  const known = cached.get(key);
+  if (known?.raw === raw) return known.prefs;
   let prefs = DEFAULT_PREFS;
   try {
     const saved = JSON.parse(raw ?? "null");
     if (saved && (saved.unit === "percent" || saved.unit === "amount")) prefs = { unit: saved.unit };
   } catch { /* unreadable: use defaults */ }
-  cached = { raw, prefs };
+  cached.set(key, { raw, prefs });
   return prefs;
 }
-function savePrefs(prefs: Prefs) {
-  try { window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* applies for this visit only */ }
-  cached = { raw: JSON.stringify(prefs), prefs };
+function savePrefs(key: string, prefs: Prefs) {
+  try { window.localStorage.setItem(key, JSON.stringify(prefs)); } catch { /* applies for this visit only */ }
+  cached.set(key, { raw: JSON.stringify(prefs), prefs });
   listeners.forEach((listener) => listener());
 }
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  const onStorage = (event: StorageEvent) => { if (event.key === PREFS_KEY) listener(); };
-  window.addEventListener("storage", onStorage);
-  return () => { listeners.delete(listener); window.removeEventListener("storage", onStorage); };
-}
-export function useBalanceChangePrefs(): Prefs {
-  return useSyncExternalStore(subscribe, readPrefs, () => DEFAULT_PREFS);
+function useBalanceChangePrefs(): [Prefs, (prefs: Prefs) => void] {
+  const key = `${useAppSource().prefsPrefix}.balanceChange`;
+  const prefs = useSyncExternalStore((listener) => {
+    listeners.add(listener);
+    const onStorage = (event: StorageEvent) => { if (event.key === key) listener(); };
+    window.addEventListener("storage", onStorage);
+    return () => { listeners.delete(listener); window.removeEventListener("storage", onStorage); };
+  }, () => readPrefs(key), () => DEFAULT_PREFS);
+  return [prefs, (next) => savePrefs(key, next)];
 }
 
 // A balance change ("▼ 12.3% from last month") that, when selected, switches every change between
@@ -47,7 +50,7 @@ export function BalanceChange({ comparison, currency }: {
   comparison: Comparison | TotalComparison | null | undefined;
   currency: string | null;
 }) {
-  const prefs = useBalanceChangePrefs();
+  const [prefs, savePrefs] = useBalanceChangePrefs();
   if (comparison === undefined) return null;
   let text = "Not enough history";
   let since = "";

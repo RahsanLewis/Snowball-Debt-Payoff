@@ -1,6 +1,9 @@
-import Link from "next/link";
+"use client";
 
-export default function AboutPage() {
+import { AppLink } from "./app-source";
+
+// What About says, in the real app and in the public demo. hasAccount: whether there is an Account page to link to.
+export function AboutContent({ hasAccount = true }: { hasAccount?: boolean }) {
   return <article className="prose narrow">
     <h1 className="page-title">About Snowball</h1>
     <p className="muted subtitle">How the numbers are worked out, and what this prototype keeps.</p>
@@ -31,7 +34,7 @@ export default function AboutPage() {
       <li>Between checks, the Plan page shows what the plan has you owing by the end of this month next to what you owe today.</li>
       <li><strong>Milestones</strong> are counted from the total you owed when you first saved a plan for your current cards: a card that owed money then reaching $0, the total falling by a quarter, half, and three quarters, and everything paid off. Each is reached once, at a month’s end. Saving a different payment keeps them; they start over when your set of cards changes or after everything was paid off.</li>
       <li>Pace is paused while a plan needs an update, and a plan saved before pace existed has none until it’s saved again.</li>
-      <li>Where pace emails are set up, Snowball emails you once when you fall behind (not again until you’re back on pace or save a plan again) and when you reach a milestone. The emails never include amounts, card names, or bank names. Turn them off from <Link href="/account">Account</Link> or the link in any of them.</li>
+      <li>Where pace emails are set up, Snowball emails you once when you fall behind (not again until you’re back on pace or save a plan again) and when you reach a milestone. The emails never include amounts, card names, or bank names. Turn them off from {hasAccount ? <AppLink href="/account">Account</AppLink> : "the Account page"} or the link in any of them.</li>
     </ul>
 
     <h2 id="data">Your card data</h2>
@@ -60,6 +63,6 @@ export default function AboutPage() {
     <p>You sign in with email and password or Google, and your connections and saved plan belong to your account; nobody else signed in can see them. They’re stored with your account and kept across server restarts.</p>
     <p>Disconnecting removes an institution’s connection at Plaid and from Snowball. Disconnect from a card’s page, or from the Cards page for an institution without cards.</p>
 
-    <p><Link href="/">Back to Snowball</Link></p>
+    <p><AppLink href="/">Back to Snowball</AppLink></p>
   </article>;
 }
