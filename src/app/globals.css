@@ -75,10 +75,6 @@
 html { font-size: clamp(16px, 0.35vw + 10.7px, 20px); }
 
 body {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-  min-height: 100dvh;
   margin: 0;
   background: var(--bg);
   color: var(--text);
@@ -86,6 +82,9 @@ body {
   letter-spacing: -0.006em;
   -webkit-font-smoothing: antialiased;
 }
+
+/* The navigation and the page beside or below it. */
+.shell { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
 
 a { color: inherit; }
 h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -0.015em; }
@@ -136,7 +135,7 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .signed-in .content { padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px)); }
 
 @media (min-width: 900px) {
-  body.signed-in { flex-direction: row; }
+  .shell.signed-in { flex-direction: row; }
   .signed-in .nav {
     flex: none;
     flex-direction: column;

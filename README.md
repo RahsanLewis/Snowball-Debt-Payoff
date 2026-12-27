@@ -273,26 +273,29 @@ snowball/
 │   │   │   └── plaid/
 │   │   │       ├── exchange/route.ts     # Exchange tokens and fetch details
 │   │   │       └── link-token/route.ts   # Link tokens for new banks, asking for everything at once
-│   │   ├── (auth)/
-│   │   │   ├── actions.ts               # Server Actions: sign in/up, Google, reset, sign out
-│   │   │   ├── sign-in/page.tsx
-│   │   │   ├── sign-up/page.tsx
-│   │   │   ├── forgot-password/page.tsx
-│   │   │   └── reset-password/page.tsx  # Choose a new password (needs a session)
 │   │   ├── auth/
 │   │   │   ├── callback/route.ts        # Finishes Google sign-in
 │   │   │   └── confirm/route.ts         # Email confirmation and reset links
-│   │   ├── about/page.tsx               # Assumptions, pace, data, flagged purchases, bank connections, and account notes
-│   │   ├── account/page.tsx             # Email, sign-in method, pace emails switch, change password, Alerts, About, sign out
-│   │   ├── alerts/page.tsx              # Every alert and its answer
-│   │   ├── cards/
-│   │   │   ├── page.tsx                 # Redirects older /cards links home
-│   │   │   └── [id]/page.tsx            # One card's details and disconnect
-│   │   ├── oauth/page.tsx               # Return page for OAuth banks; Link resumes here
-│   │   ├── plan/page.tsx                # Payoff plan calculator
+│   │   ├── (site)/                      # The real app; the folder isn't part of any address
+│   │   │   ├── (auth)/
+│   │   │   │   ├── actions.ts           # Server Actions: sign in/up, Google, reset, sign out
+│   │   │   │   ├── sign-in/page.tsx
+│   │   │   │   ├── sign-up/page.tsx
+│   │   │   │   ├── forgot-password/page.tsx
+│   │   │   │   └── reset-password/page.tsx # Choose a new password (needs a session)
+│   │   │   ├── about/page.tsx           # Assumptions, pace, data, flagged purchases, bank connections, and account notes
+│   │   │   ├── account/page.tsx         # Email, sign-in method, pace emails switch, change password, Alerts, About, sign out
+│   │   │   ├── alerts/page.tsx          # Every alert and its answer
+│   │   │   ├── cards/
+│   │   │   │   ├── page.tsx             # Redirects older /cards links home
+│   │   │   │   └── [id]/page.tsx        # One card's details and disconnect
+│   │   │   ├── oauth/page.tsx           # Return page for OAuth banks; Link resumes here
+│   │   │   ├── plan/page.tsx            # Payoff plan calculator
+│   │   │   ├── layout.tsx               # Who is signed in, navigation, status line, footer, shared connection state
+│   │   │   └── page.tsx                 # Cards home page, or landing when signed out
 │   │   ├── globals.css                  # Design tokens, light/dark themes, components
-│   │   ├── layout.tsx                   # Fonts, navigation, status line, footer, shared connection state
-│   │   └── page.tsx                     # Cards home page, or landing when signed out
+│   │   ├── layout.tsx                   # Fonts and page title only
+│   │   └── not-found.tsx                # Unknown addresses
 │   ├── db/
 │   │   ├── client.ts                    # Server-only Postgres connection (Drizzle)
 │   │   └── schema.ts                    # Tables, row-level security, foreign keys
