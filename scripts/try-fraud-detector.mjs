@@ -23,7 +23,7 @@ const usual = Array.from({ length: 40 }, (_, index) => index % 2
   : purchase(`usual-${index}`, 125 - index * 3, 14 + index % 5, "Imaginary Cafe", "FOOD_AND_DRINK", "FOOD_AND_DRINK_RESTAURANT", "in store"));
 const transactions = [...usual,
   purchase("large-online", 1, 1150, "Made Up Electronics", "GENERAL_MERCHANDISE", "GENERAL_MERCHANDISE_ELECTRONICS", "online"),
-  purchase("large-in-store", 1, 950, "Made Up Jeweller", "GENERAL_MERCHANDISE", "GENERAL_MERCHANDISE_OTHER_GENERAL_MERCHANDISE", "in store")];
+  purchase("large-in-store", 1, 950, "Made Up Jeweler", "GENERAL_MERCHANDISE", "GENERAL_MERCHANDISE_OTHER_GENERAL_MERCHANDISE", "in store")];
 
 async function ask(path, body, seconds) {
   try {

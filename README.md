@@ -157,7 +157,7 @@ To check the connection to a real detector running on this computer, `node --env
 To see which purchases were flagged while developing, also set `FRAUD_PRINT_ALERTS=true`. After the counts line, each alert is printed with its date (the day it was authorised, or posted when Plaid has no authorised date), merchant (Plaid's merchant name, or the statement text), amount, and fraud score. A second line has Plaid's primary and detailed category, its confidence in them, and the payment channel, with `none` for anything Plaid didn't give (Plaid's own `UNKNOWN` confidence is printed as it is):
 
 ```text
-fraud alert: 2026-11-19  Made Up Jeweller  1250.00  score 0.97
+fraud alert: 2026-11-19  Made Up Jeweler  1250.00  score 0.97
     GENERAL_MERCHANDISE > GENERAL_MERCHANDISE_ONLINE_MARKETPLACES  confidence HIGH  channel online
 ```
 

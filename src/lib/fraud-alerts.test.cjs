@@ -43,8 +43,8 @@ const request = (url, method, body, headers = {}) => new Request(`${origin}${url
 });
 const day = (ago) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
 const purchase = (id, extra = {}) => ({
-  accountId: "card-1", date: day(0), amount: 950, pending: false, category: null, name: "MADE UP JEWELLER 42", transactionId: id, pendingTransactionId: null,
-  authorizedDate: day(1), merchantName: "Made Up Jeweller", paymentChannel: "online", personalFinanceCategory: null, ...extra,
+  accountId: "card-1", date: day(0), amount: 950, pending: false, category: null, name: "MADE UP JEWELER 42", transactionId: id, pendingTransactionId: null,
+  authorizedDate: day(1), merchantName: "Made Up Jeweler", paymentChannel: "online", personalFinanceCategory: null, ...extra,
 });
 const card = (id) => ({ id, name: "Test card", mask: "1234", balance: 500, creditLimit: 1000, currency: "USD", minimumPayment: 25, dueDate: null, aprs: [] });
 
@@ -116,7 +116,7 @@ test("a flagged purchase is saved once and explained once, however often it's re
   const alerts = await view();
   assert.equal(alerts.length, 1);
   const { id, connectionId, ...shown } = alerts[0];
-  assert.deepEqual(shown, { cardId: "card-1", merchant: "Made Up Jeweller", day: day(1), amountCents: 95000, postedAmountCents: null, explanationState: "explained", explanation: "Explained t1.", answer: null, done: false });
+  assert.deepEqual(shown, { cardId: "card-1", merchant: "Made Up Jeweler", day: day(1), amountCents: 95000, postedAmountCents: null, explanationState: "explained", explanation: "Explained t1.", answer: null, done: false });
 });
 
 test("only what an alert needs is saved, and logs have counts only", async () => {
@@ -124,7 +124,7 @@ test("only what an alert needs is saved, and logs have counts only", async () =>
   await refreshAndExplain();
   const [row] = await rows();
   assert.deepEqual(Object.keys(row).sort(), ["amount_cents", "answer", "card_id", "created_at", "day", "done", "explanation", "explanation_status", "explanation_tries", "id", "last_tried_at", "merchant", "plaid_item_id", "posted_amount_cents", "transaction_id", "user_id"]);
-  assert.doesNotMatch(JSON.stringify(row), /private fact|llm|0\.5|MADE UP JEWELLER 42/);
+  assert.doesNotMatch(JSON.stringify(row), /private fact|llm|0\.5|MADE UP JEWELER 42/);
   assert.deepEqual(logged, ["fraud scoring: 1 scored, 0 skipped, 1 alerts", "fraud explanations: 1 of 1 saved"]);
 });
 

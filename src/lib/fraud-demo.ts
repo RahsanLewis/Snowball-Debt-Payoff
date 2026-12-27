@@ -20,8 +20,8 @@ export function demoAlerts(userId: string, now = new Date()): FraudAlert[] {
     answer: null, done: false, ...rest, ...answers().get(`${userId}:${id}`), example: true,
   });
   return [
-    example("example-1", 1, "Made Up Jeweller", 125_000, { explanationState: "explained",
-      explanation: "A $1,250.00 online shopping charge was flagged for review. The amount is 24.7 times your average earlier purchase on this card, and you have not paid this merchant on this card before. Please check whether you recognise this charge." }),
+    example("example-1", 1, "Made Up Jeweler", 125_000, { explanationState: "explained",
+      explanation: "A $1,250.00 online shopping charge was flagged for review. The amount is 24.7 times your average earlier purchase on this card, and you have not paid this merchant on this card before. Please check whether you recognize this charge." }),
     example("example-2", 2, "Pretend Electronics", 64_999, { explanationState: "working" }),
     example("example-3", 4, "Imaginary Bistro", 21_000, { postedAmountCents: 25_200 }),
   ];
