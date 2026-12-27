@@ -203,7 +203,7 @@ test("alert details are printable only with the option on, outside production, a
 
 test("an alert line shows the date, merchant, amount, and score, without control characters", () => {
   assert.equal(alertLine({ date: "2026-11-19", merchant: "Made Up Coffee", amount: 18.4, score: 0.97 }), "fraud alert: 2026-11-19  Made Up Coffee  18.40  score 0.97");
-  assert.equal(alertLine({ date: "2026-11-19", merchant: "Made Up Jeweller", amount: 1250, score: 0.973149 }), "fraud alert: 2026-11-19  Made Up Jeweller  1250.00  score 0.9731");
+  assert.equal(alertLine({ date: "2026-11-19", merchant: "Made Up Jeweler", amount: 1250, score: 0.973149 }), "fraud alert: 2026-11-19  Made Up Jeweler  1250.00  score 0.9731");
   assert.equal(alertLine({ date: "2026-11-19", merchant: "Bad\u001b[31m Name\nfraud scoring: 0 scored", amount: 5, score: 1 }), "fraud alert: 2026-11-19  Bad [31m Name fraud scoring: 0 scored  5.00  score 1");
   assert.equal(alertLine({ date: "2026-11-19", merchant: " \n", amount: NaN, score: NaN }), "fraud alert: 2026-11-19  (no merchant)  ?  score ?");
 });
@@ -243,17 +243,17 @@ test("alerts are written straight to the terminal, never through console", () =>
   for (const method of Object.keys(realConsole)) console[method] = (...args) => logged.push(args.join(" "));
   printAlerts([
     { date: "2026-11-19", merchant: "Made Up Coffee", amount: 18.4, score: 0.97, category: { primary: "FOOD_AND_DRINK", detailed: "FOOD_AND_DRINK_COFFEE", confidenceLevel: "VERY_HIGH" }, paymentChannel: "in store" },
-    { date: "2026-11-20", merchant: "Made Up Jeweller", amount: 1250, score: 0.99, category: null, paymentChannel: null },
+    { date: "2026-11-20", merchant: "Made Up Jeweler", amount: 1250, score: 0.99, category: null, paymentChannel: null },
   ], (text) => written.push(text));
   printAlerts([], (text) => written.push(text));
   assert.deepEqual(written, ["fraud alert: 2026-11-19  Made Up Coffee  18.40  score 0.97\n    FOOD_AND_DRINK > FOOD_AND_DRINK_COFFEE  confidence VERY_HIGH  channel in store\n"
-    + "fraud alert: 2026-11-20  Made Up Jeweller  1250.00  score 0.99\n    none > none  confidence none  channel none\n"]);
+    + "fraud alert: 2026-11-20  Made Up Jeweler  1250.00  score 0.99\n    none > none  confidence none  channel none\n"]);
   assert.deepEqual(logged, [], "next dev copies console lines into a log file under .next");
 });
 
 test("alert details are worked out only when asked for, from the transactions that were sent", async () => {
   const sent = [
-    purchase(), purchase({ transaction_id: "txn-2", authorized_date: null, merchant_name: null, amount: 1250, date: "2026-03-09", name: "MADE UP JEWELLER 9" }),
+    purchase(), purchase({ transaction_id: "txn-2", authorized_date: null, merchant_name: null, amount: 1250, date: "2026-03-09", name: "MADE UP JEWELER 9" }),
     purchase({ transaction_id: "txn-3" }),
   ];
   const detectorAnswer = { purchases: [{ transaction_id: "txn-1", score: 0.01, alert: false }, { transaction_id: "txn-2", score: 0.97, alert: true },
@@ -262,7 +262,7 @@ test("alert details are worked out only when asked for, from the transactions th
   const found = [];
   const outcome = await scoreTransactions(sent, ["card-1"], undefined, (alerts) => found.push(alerts));
   assert.deepEqual(outcome, { ok: true, scored: 3, skipped: 1, alerts: 2 }, "the counts are the same with or without details");
-  assert.deepEqual(found, [[{ date: "2026-03-09", merchant: "MADE UP JEWELLER 9", amount: 1250, score: 0.97,
+  assert.deepEqual(found, [[{ date: "2026-03-09", merchant: "MADE UP JEWELER 9", amount: 1250, score: 0.97,
     category: { primary: "FOOD_AND_DRINK", detailed: "FOOD_AND_DRINK_GROCERIES", confidenceLevel: "HIGH" }, paymentChannel: "in store" }]], "the posted date and statement text stand in when Plaid has no authorised date or merchant name");
   fakeFetch(() => reply(200, detectorAnswer));
   assert.deepEqual(await scoreTransactions(sent, ["card-1"]), outcome);

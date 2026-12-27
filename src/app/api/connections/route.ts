@@ -1,4 +1,5 @@
 import { requireUser } from "@/lib/auth";
+import { runAfterResponse } from "@/lib/fraud-alerts";
 import { assertSameOrigin, failure, json, readBody, RequestError } from "@/lib/http";
 import { plaid } from "@/lib/plaid";
 import { anyDueForRefresh } from "@/lib/refresh";
@@ -22,12 +23,15 @@ export async function POST(request: Request) {
     // The Refresh button sends no body; automatic refreshes send { automatic: true }.
     const automatic = request.headers.get("content-type")?.startsWith("application/json")
       ? (await readBody(request)).automatic === true : false;
-    return await withAccountLock(user.id, async () => {
+    let explain: (() => Promise<void>) | null = null;
+    const response = await withAccountLock(user.id, async () => {
       const current = await listConnections(user.id);
       if (automatic && !anyDueForRefresh(current)) return json({ connections: current, refreshed: false });
-      await refreshConnections(user.id, current);
+      explain = await refreshConnections(user.id, current);
       return json({ connections: await listConnections(user.id), refreshed: true });
     });
+    runAfterResponse(explain);
+    return response;
   } catch (error) { return failure(error); }
 }
 

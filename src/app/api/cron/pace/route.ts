@@ -1,7 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
 import { sendEmail } from "@/lib/email";
+import { runAfterResponse } from "@/lib/fraud-alerts";
 import { json } from "@/lib/http";
-import { runPaceChecks } from "@/lib/pace-check";
+import { runPaceChecks, type PaceCheckDeps } from "@/lib/pace-check";
 import { refreshConnections } from "@/lib/refresh-connections";
 
 export const runtime = "nodejs";
@@ -22,6 +23,8 @@ function authorized(request: Request): boolean {
 // one configured (at least 32 characters) the route answers nobody. The response is counts only.
 export async function POST(request: Request) {
   if (!authorized(request)) return json({ error: "Not found." }, 404);
-  try { return json(await runPaceChecks(new Date(), { refresh: refreshConnections, send: sendEmail })); }
+  // Alerts are explained once every account has been checked and the response is sent.
+  const refresh: PaceCheckDeps["refresh"] = async (userId, connections) => runAfterResponse(await refreshConnections(userId, connections));
+  try { return json(await runPaceChecks(new Date(), { refresh, send: sendEmail })); }
   catch { return json({ error: "The pace check couldn’t run." }, 500); }
 }

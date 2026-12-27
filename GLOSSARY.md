@@ -138,7 +138,16 @@ _Avoid_: Risk score, fraud probability, fraud rating
 
 **Alert**:
 A card purchase whose fraud score is at or above the fraud detector's threshold. An alert says the purchase was flagged for review, never that it is fraud.
+A person sees each alert once, even when a pending charge posts later, and only for recent purchases.
 _Avoid_: Fraud, detection, hit, fraudulent purchase
+
+**Explanation**:
+A short plain-English text saying why a purchase was flagged, written by the fraud detector. An alert can be without one, for a while or for good.
+_Avoid_: Reason (the detector's separate facts), verdict, analysis
+
+**Answer**:
+What a person says about an alert: that they recognize the purchase, or that they don't. It can be changed, and it isn't sent to anyone.
+_Avoid_: Dispute, report, confirmation, feedback
 
 **Session**:
 A person's signed-in state with Snowball, from sign-in until sign-out or expiry.

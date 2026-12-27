@@ -23,21 +23,32 @@ export type AlertDetail = {
   category: PlaidCategory | null; paymentChannel: string | null;
 };
 
+// What /explain said about each requested purchase, by transaction id. "explained" always has text.
+// Or why it said nothing.
+export type ExplainOutcome =
+  | { ok: true; explanations: Map<string, { status: "explained"; text: string } | { status: "not_an_alert" | "skipped" | "not_found" }> }
+  | { ok: false; reason: string };
+
 // The refresh waits this long for the detector, then carries on without a score.
 export const SCORING_TIMEOUT_MS = 10_000;
-// The detector's limit for one request.
+// The detector gives its LLM up to 30 seconds and scores the history first, so this is longer.
+export const EXPLAIN_TIMEOUT_MS = 45_000;
+// The detector's limits for one request.
 export const MAX_TRANSACTIONS = 20_000;
+export const MAX_EXPLAINED = 5;
+// Longer than any explanation the detector writes (two to four sentences).
+const MAX_EXPLANATION_LENGTH = 2_000;
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-// The detector's /score address, or the reason there isn't one. Transactions only ever leave over
+// The address of one of the detector's endpoints, or the reason there isn't one. Transactions only ever leave over
 // HTTPS, except to a detector running on this machine.
-function scoreUrl(): { url: string } | { reason: string } {
+function detectorUrl(path: "/score" | "/explain"): { url: string } | { reason: string } {
   const base = process.env.FRAUD_API_URL?.trim(), key = process.env.FRAUD_API_KEY?.trim();
   if (!base && !key) return { reason: "off" };
   if (!base || !key) return { reason: "not configured" };
   let url: URL;
-  try { url = new URL(`${base.replace(/\/+$/, "")}/score`); } catch { return { reason: "not configured" }; }
+  try { url = new URL(`${base.replace(/\/+$/, "")}${path}`); } catch { return { reason: "not configured" }; }
   if (url.protocol !== "https:" && !(url.protocol === "http:" && LOOPBACK.has(url.hostname))) return { reason: "url is not https" };
   return { url: url.href };
 }
@@ -54,37 +65,58 @@ function toPlaidFields(transaction: ScorableTransaction) {
   };
 }
 
+// The transactions that may be sent: those on the given credit cards that have an id, each once.
+function sendable(transactions: ScorableTransaction[], cardIds: string[]): ScorableTransaction[] {
+  const cards = new Set(cardIds), seen = new Set<string>();
+  return transactions.filter((transaction) => {
+    if (!cards.has(transaction.accountId) || !transaction.transactionId || seen.has(transaction.transactionId)) return false;
+    seen.add(transaction.transactionId);
+    return true;
+  });
+}
+
+// One request to the detector: its answer, or why there isn't one.
+async function askDetector(url: string, body: unknown, timeoutMs: number): Promise<{ ok: true; body: unknown } | { ok: false; reason: string }> {
+  const response = await fetch(url, {
+    method: "POST", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(timeoutMs),
+    headers: { "content-type": "application/json", "x-api-key": process.env.FRAUD_API_KEY!.trim() },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) return { ok: false, reason: `status ${response.status}` };
+  return { ok: true, body: await response.json() };
+}
+
+// The error's message could quote the address or the data, so only its kind is kept.
+function failureReason(error: unknown): string {
+  const name = error instanceof Error ? error.name : "";
+  if (name === "TimeoutError" || name === "AbortError") return "timeout";
+  return name === "SyntaxError" ? "bad response" : "unreachable";
+}
+
 // Sends one person's full card transaction history to the fraud detector and returns the counts.
 // Only transactions on the given credit cards are sent, each once. Never throws: when the detector
 // is off, not configured, slow, unreachable, or answers badly, the outcome says why and the caller
 // carries on. Nothing is saved, and neither the transactions nor the detector's answer is logged.
-// Only when onAlerts is given are each alert's details worked out and handed to it.
+// Only when onAlerts is given are each alert's details worked out and handed to it. onFlagged gets the
+// flagged transactions themselves, for saving as alerts.
 export async function scoreTransactions(
   transactions: ScorableTransaction[], cardIds: string[], timeoutMs = SCORING_TIMEOUT_MS, onAlerts?: (alerts: AlertDetail[]) => void,
+  onFlagged?: (flagged: ScorableTransaction[]) => void,
 ): Promise<ScoringOutcome> {
   try {
-    const target = scoreUrl();
+    const target = detectorUrl("/score");
     if ("reason" in target) return { ok: false, reason: target.reason };
-    const cards = new Set(cardIds), seen = new Set<string>();
-    const own = transactions.filter((transaction) => {
-      if (!cards.has(transaction.accountId) || !transaction.transactionId || seen.has(transaction.transactionId)) return false;
-      seen.add(transaction.transactionId);
-      return true;
-    });
+    const own = sendable(transactions, cardIds);
     if (!own.length) return { ok: false, reason: "no transactions" };
     if (own.length > MAX_TRANSACTIONS) return { ok: false, reason: "too many transactions" };
-    const response = await fetch(target.url, {
-      method: "POST", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(timeoutMs),
-      headers: { "content-type": "application/json", "x-api-key": process.env.FRAUD_API_KEY!.trim() },
-      body: JSON.stringify({ transactions: own.map(toPlaidFields) }),
-    });
-    if (!response.ok) return { ok: false, reason: `status ${response.status}` };
-    const body: unknown = await response.json();
-    const { purchases, skipped } = (body ?? {}) as { purchases?: unknown; skipped?: unknown };
+    const answer = await askDetector(target.url, { transactions: own.map(toPlaidFields) }, timeoutMs);
+    if (!answer.ok) return answer;
+    const { purchases, skipped } = (answer.body ?? {}) as { purchases?: unknown; skipped?: unknown };
     if (!Array.isArray(purchases) || !Array.isArray(skipped)) return { ok: false, reason: "bad response" };
     const flagged = purchases.filter((purchase) => purchase?.alert === true);
+    const sent = new Map(own.map((transaction) => [transaction.transactionId, transaction]));
+    onFlagged?.(flagged.flatMap((purchase) => sent.get(purchase.transaction_id) ?? []));
     if (onAlerts) {
-      const sent = new Map(own.map((transaction) => [transaction.transactionId, transaction]));
       onAlerts(flagged.flatMap((purchase): AlertDetail[] => {
         const transaction = sent.get(purchase.transaction_id);
         // The date and merchant the detector judged: the authorised day and Plaid's merchant name when it has them.
@@ -94,12 +126,36 @@ export async function scoreTransactions(
       }));
     }
     return { ok: true, scored: purchases.length, skipped: skipped.length, alerts: flagged.length };
-  } catch (error) {
-    // The error's message could quote the address or the data, so only its kind is kept.
-    const name = error instanceof Error ? error.name : "";
-    if (name === "TimeoutError" || name === "AbortError") return { ok: false, reason: "timeout" };
-    return { ok: false, reason: name === "SyntaxError" ? "bad response" : "unreachable" };
-  }
+  } catch (error) { return { ok: false, reason: failureReason(error) }; }
+}
+
+// Asks the detector to explain up to MAX_EXPLAINED flagged purchases. It needs the same full history as
+// scoring, because it scores the purchases again. Never throws, and logs nothing. An entry that isn't
+// readable is left out, so the caller can try that purchase again.
+export async function explainTransactions(
+  transactions: ScorableTransaction[], cardIds: string[], transactionIds: string[], timeoutMs = EXPLAIN_TIMEOUT_MS,
+): Promise<ExplainOutcome> {
+  try {
+    const target = detectorUrl("/explain");
+    if ("reason" in target) return { ok: false, reason: target.reason };
+    const own = sendable(transactions, cardIds);
+    if (!own.length || !transactionIds.length) return { ok: false, reason: "no transactions" };
+    if (own.length > MAX_TRANSACTIONS) return { ok: false, reason: "too many transactions" };
+    const answer = await askDetector(target.url, { transactions: own.map(toPlaidFields), transaction_ids: transactionIds }, timeoutMs);
+    if (!answer.ok) return answer;
+    const { explanations } = (answer.body ?? {}) as { explanations?: unknown };
+    if (!Array.isArray(explanations)) return { ok: false, reason: "bad response" };
+    const asked = new Set(transactionIds);
+    const read: Extract<ExplainOutcome, { ok: true }>["explanations"] = new Map();
+    for (const entry of explanations) {
+      const id = entry?.transaction_id, status = entry?.status;
+      if (!asked.has(id)) continue;
+      if (status === "not_an_alert" || status === "skipped" || status === "not_found") read.set(id, { status });
+      const text = typeof entry.alert_text === "string" ? entry.alert_text.trim() : "";
+      if (status === "explained" && text && text.length <= MAX_EXPLANATION_LENGTH) read.set(id, { status, text });
+    }
+    return { ok: true, explanations: read };
+  } catch (error) { return { ok: false, reason: failureReason(error) }; }
 }
 
 // The one line a refresh logs about fraud scoring: counts, or why nothing was scored. Null when

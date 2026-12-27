@@ -7,23 +7,25 @@ import { BalanceChange } from "./balance-change";
 import { CardGroups } from "./cards";
 import { BalanceHistoryChart } from "./charts";
 import { useConnections } from "./connections-provider";
+import { OpenAlerts } from "./fraud-alerts";
 import { InfoTip } from "./info-tip";
 import { PlanSummary } from "./payoff-plan";
 
-// Home: the total, what's next, and every card. Details live on each card's page, /plan, and /about.
+// Home: purchases flagged for review, the total, what's next, and every card. Details live on each card's page, /plan, and /about.
 export function Dashboard() {
   const { data, changes, loading, disabled, connect, refresh } = useConnections();
   if (loading) return <p className="muted" role="status">Loading…</p>;
-  if (!data.connections.length) return <section className="empty">
+  if (!data.connections.length) return <><OpenAlerts /><section className="empty">
     <h1>All your card debt in one place.</h1>
     <p className="muted">Connect a credit card to see what you owe and plan your payoff.</p>
     <button className="primary large" disabled={disabled} onClick={() => void connect()}>Connect credit card</button>
-  </section>;
+  </section></>;
 
   const { totalUsd, included, count } = totalOwed(data.connections);
   const history = changes?.series.total;
   const next = nextPaymentDue(data.connections, dateKey(new Date()));
   return <>
+    <OpenAlerts />
     <div className="overview">
     <section className="hero hero-panel">
       <h1 className="label">Total owed <InfoTip label="About this total">

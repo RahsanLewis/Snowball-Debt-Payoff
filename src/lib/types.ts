@@ -48,6 +48,28 @@ export type Connection = {
 // One statement Plaid has for a card's account. The PDF itself is fetched on demand.
 export type StatementSummary = { id: string; year: number; month: number; datePosted: string | null };
 
+// A purchase the fraud detector flagged for review, as the app shows it. The day and amount are the
+// ones it was flagged with; postedAmountCents is set only when it posted for a different amount.
+// explanationState: "working" while a try may be running, "later" when another refresh will try again,
+// "unavailable" when there won't be one. example marks a made-up alert from the dev-only demo.
+export type AlertAnswer = "recognized" | "not_recognized";
+export type FraudAlert = {
+  id: string;
+  connectionId: string;
+  cardId: string;
+  merchant: string;
+  day: string;
+  amountCents: number;
+  postedAmountCents: number | null;
+  explanationState: "explained" | "working" | "later" | "unavailable";
+  explanation: string | null;
+  answer: AlertAnswer | null;
+  done: boolean;
+  example?: true;
+};
+// What a person can change about an alert: their answer, or being finished with the steps after it.
+export type AlertChange = { answer: AlertAnswer } | { done: true };
+
 // `notice` carries a warning that should replace the usual success message.
 export type DashboardData = { connections: Connection[]; notice?: string };
 

@@ -1,13 +1,13 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { authUsers } from "drizzle-orm/supabase";
 import { db } from "@/db/client";
-import { accountLocks, accountSettings, balanceHistory, paceEmails, payoffPlans, plaidItems } from "@/db/schema";
+import { accountLocks, accountSettings, balanceHistory, fraudAlerts, paceEmails, payoffPlans, plaidItems } from "@/db/schema";
 import { cents, rebuildBalances, utcDay, type HistoryDay } from "@/lib/balance-history";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { statementClose, type CardTransaction } from "@/lib/derived-apr";
-import type { Card, Connection, PayoffPlan } from "@/lib/types";
+import type { AlertChange, Card, Connection, PayoffPlan } from "@/lib/types";
 
 // Account data: each person's connections and payoff plan, stored in Postgres. Every
 // query is scoped to one user's id, except the scheduled pace check's list of plan holders. Access tokens are encrypted, bound to their
@@ -95,6 +95,56 @@ export async function listBalanceHistory(userId: string): Promise<HistoryDay[]> 
     cents: balanceHistory.balanceCents, source: balanceHistory.source,
   }).from(balanceHistory).where(eq(balanceHistory.userId, userId)).orderBy(asc(balanceHistory.day));
   return rows;
+}
+
+// When each of this person's connections was made, by connection id.
+export async function connectedAt(userId: string): Promise<Map<string, Date>> {
+  const rows = await db().select({ id: plaidItems.plaidItemId, createdAt: plaidItems.createdAt }).from(plaidItems).where(eq(plaidItems.userId, userId));
+  return new Map(rows.map((row) => [row.id, row.createdAt]));
+}
+
+export type SavedAlert = typeof fraudAlerts.$inferSelect;
+
+// This person's fraud alerts, newest purchase first.
+export async function listFraudAlerts(userId: string): Promise<SavedAlert[]> {
+  return db().select().from(fraudAlerts).where(eq(fraudAlerts.userId, userId)).orderBy(desc(fraudAlerts.day), desc(fraudAlerts.createdAt), asc(fraudAlerts.id));
+}
+
+// Moves an alert from its pending charge to the posted one, keeping its explanation and answer.
+export async function movePendingAlert(userId: string, pendingId: string, posted: { transactionId: string; postedAmountCents: number | null }) {
+  await db().update(fraudAlerts).set(posted).where(and(eq(fraudAlerts.userId, userId), eq(fraudAlerts.transactionId, pendingId)));
+}
+
+// Saves newly flagged purchases. One that already has an alert is left as it is.
+export async function addFraudAlerts(userId: string, alerts: { plaidItemId: string; cardId: string; transactionId: string; merchant: string; day: string; amountCents: number }[]) {
+  if (alerts.length) await db().insert(fraudAlerts).values(alerts.map((alert) => ({ userId, ...alert }))).onConflictDoNothing();
+}
+
+// Counts a try at explaining these alerts before it's made, and returns the ones this caller may try.
+// Checked and counted in one statement, so overlapping refreshes can't both take an alert.
+export async function claimExplanations(userId: string, ids: string[], limits: { maxTries: number; triedBefore: Date; now: Date }): Promise<{ id: string; transactionId: string }[]> {
+  if (!ids.length) return [];
+  return db().update(fraudAlerts).set({ explanationTries: sql`${fraudAlerts.explanationTries} + 1`, lastTriedAt: limits.now })
+    .where(and(eq(fraudAlerts.userId, userId), inArray(fraudAlerts.id, ids), eq(fraudAlerts.explanationStatus, "waiting"),
+      lt(fraudAlerts.explanationTries, limits.maxTries), or(isNull(fraudAlerts.lastTriedAt), lt(fraudAlerts.lastTriedAt, limits.triedBefore))))
+    .returning({ id: fraudAlerts.id, transactionId: fraudAlerts.transactionId });
+}
+
+// Saves an alert's explanation, or null when there will never be one. Does nothing when the alert is
+// gone (its bank was disconnected meanwhile).
+export async function saveExplanation(userId: string, id: string, explanation: string | null) {
+  await db().update(fraudAlerts).set({ explanation, explanationStatus: explanation === null ? "unavailable" : "explained" })
+    .where(and(eq(fraudAlerts.userId, userId), eq(fraudAlerts.id, id), eq(fraudAlerts.explanationStatus, "waiting")));
+}
+
+// Saves a person's answer (which starts its steps again), or that they're done with those steps.
+// False when they have no such alert, or it has no steps to be done with.
+export async function changeFraudAlert(userId: string, id: string, change: AlertChange): Promise<boolean> {
+  const own = and(eq(fraudAlerts.userId, userId), eq(fraudAlerts.id, id));
+  const rows = "answer" in change
+    ? await db().update(fraudAlerts).set({ answer: change.answer, done: false }).where(own).returning({ id: fraudAlerts.id })
+    : await db().update(fraudAlerts).set({ done: true }).where(and(own, eq(fraudAlerts.answer, "not_recognized"))).returning({ id: fraudAlerts.id });
+  return rows.length > 0;
 }
 
 export async function removeConnection(userId: string, connectionId: string) {

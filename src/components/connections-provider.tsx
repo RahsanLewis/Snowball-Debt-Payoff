@@ -7,7 +7,7 @@ import type { PlaidLinkOnSuccessMetadata } from "react-plaid-link";
 import type { BalanceHistoryView } from "@/lib/balance-history";
 import { anyDueForRefresh } from "@/lib/refresh";
 import { fetchJson, PAGE_LOAD_TIMEOUT_MS } from "@/lib/fetch-json";
-import type { Connection, DashboardData } from "@/lib/types";
+import type { AlertChange, Connection, DashboardData, FraudAlert } from "@/lib/types";
 
 // Writes call Plaid and may take a while, so they have no timeout; reads pass load.
 async function api<T>(path: string, method = "GET", body?: unknown, load = false): Promise<T> {
@@ -57,6 +57,9 @@ function LinkFlow({ token, receivedRedirectUri, onSuccess, onExit }: {
   return null;
 }
 
+// While an alert waits for its explanation, how often and how many times to look for it.
+const ALERT_POLL_MS = 5_000, ALERT_POLLS = 12;
+
 const AUTO_REFRESH_BUSY = "Updating card details";
 
 // A success message belongs to one page, so it disappears when the user navigates away.
@@ -65,6 +68,10 @@ type Connections = {
   data: DashboardData;
   // Balance changes and chart series for the current connections; null until loaded or when they can't be.
   changes: BalanceHistoryView | null;
+  // Purchases flagged for review; null until loaded. alertsError: the last load failed.
+  alerts: FraudAlert[] | null;
+  alertsError: boolean;
+  answerAlert: (id: string, change: AlertChange) => Promise<void>;
   loading: boolean;
   busy: string | null;
   message: Message | null;
@@ -87,6 +94,10 @@ export function useConnections(): Connections {
 export function ConnectionsProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
   const [data, setData] = useState<DashboardData>({ connections: [] });
   const [changes, setChanges] = useState<BalanceHistoryView | null>(null);
+  const [alerts, setAlerts] = useState<FraudAlert[] | null>(null);
+  const [alertsError, setAlertsError] = useState(false);
+  // Bumped by each answer, so a load that started before it can't put the old answer back.
+  const answered = useRef(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<Message | null>(null);
@@ -146,7 +157,7 @@ export function ConnectionsProvider({ enabled, children }: { enabled: boolean; c
 
   useEffect(() => {
     generation.current++;
-    setData({ connections: [] }); setError(""); setMessage(null);
+    setData({ connections: [] }); setAlerts(null); setAlertsError(false); setError(""); setMessage(null);
     if (!enabled) { setLoading(false); return; }
     let active = true;
     setLoading(true);
@@ -170,6 +181,35 @@ export function ConnectionsProvider({ enabled, children }: { enabled: boolean; c
     api<BalanceHistoryView>("/api/balance-history", "GET", undefined, true).then((result) => { if (active) setChanges(result); }).catch(() => {});
     return () => { active = false; };
   }, [enabled, loading, data]);
+
+  // Alerts follow the connections too. An explanation arrives after its refresh has finished, so while
+  // one is missing this looks again for up to a minute.
+  useEffect(() => {
+    if (!enabled || loading) return;
+    let active = true, timer: ReturnType<typeof setTimeout> | undefined;
+    const load = async (left: number) => {
+      const before = answered.current;
+      let waiting = false;
+      try {
+        const result = await api<{ alerts: FraudAlert[] }>("/api/fraud-alerts", "GET", undefined, true);
+        if (!active) return;
+        if (before === answered.current) setAlerts(result.alerts);
+        setAlertsError(false);
+        waiting = result.alerts.some((alert) => alert.explanationState === "working" || alert.explanationState === "later");
+      } catch { if (active) setAlertsError(true); return; }
+      if (waiting && left > 0) timer = setTimeout(() => void load(left - 1), ALERT_POLL_MS);
+    };
+    void load(ALERT_POLLS);
+    return () => { active = false; clearTimeout(timer); };
+  }, [enabled, loading, data]);
+
+  const answerAlert = useCallback(async (id: string, change: AlertChange) => {
+    const started = generation.current;
+    answered.current++;
+    const result = await api<{ alerts: FraudAlert[] }>("/api/fraud-alerts", "POST", { id, ...change });
+    answered.current++;
+    if (started === generation.current) setAlerts(result.alerts);
+  }, []);
 
   // Coming back to a tab left open (for example overnight) checks again.
   useEffect(() => {
@@ -220,7 +260,7 @@ export function ConnectionsProvider({ enabled, children }: { enabled: boolean; c
   }
 
   const value: Connections = {
-    data, changes, loading, busy, message, error, disabled: loading || busy !== null,
+    data, changes, alerts, alertsError, answerAlert, loading, busy, message, error, disabled: loading || busy !== null,
     connect, refresh: () => update("POST"), disconnect: (id) => update("DELETE", id),
   };
   return <ConnectionsContext.Provider value={value}>

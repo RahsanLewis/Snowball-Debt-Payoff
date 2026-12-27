@@ -18,7 +18,7 @@ This file adds Snowball-specific requirements and does not weaken the shared saf
 
 ### Issue tracker
 
-Issues live in GitHub Issues for `RahsanLewis/snowball`, managed with the `gh` CLI; every write needs prior developer approval. See `docs/agents/issue-tracker.md`.
+Issues live in GitHub Issues for `RahsanLewis/Snowball-Debt-Payoff`, managed with the `gh` CLI; every write needs prior developer approval. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
