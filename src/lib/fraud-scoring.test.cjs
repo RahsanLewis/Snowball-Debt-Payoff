@@ -226,6 +226,18 @@ test("each alert's details come from the transaction with its id, whatever order
     [[900, 0.98, "TRAVEL_FLIGHTS", "LOW", "online"], [42.5, 0.96, "FOOD_AND_DRINK_GROCERIES", "HIGH", "in store"]]);
 });
 
+test("purchases the detector held back, for too little history or as a habit, are scored but aren't alerts", async () => {
+  const sent = ["txn-new-card", "txn-habit", "txn-alert"].map((id) => purchase({ transaction_id: id }));
+  fakeFetch(() => reply(200, { purchases: [
+    { transaction_id: "txn-new-card", score: 0.99, alert: false, not_enough_history: true, habit_rule_applied: false },
+    { transaction_id: "txn-habit", score: 0.98, alert: false, not_enough_history: false, habit_rule_applied: true },
+    { transaction_id: "txn-alert", score: 0.97, alert: true, not_enough_history: false, habit_rule_applied: false },
+  ], skipped: [] }));
+  let found;
+  assert.deepEqual(await scoreTransactions(sent, ["card-1"], undefined, (alerts) => { found = alerts; }), { ok: true, scored: 3, skipped: 0, alerts: 1 });
+  assert.deepEqual(found.map((alert) => alert.score), [0.97], "only the real alert is handed over for printing");
+});
+
 test("alerts are written straight to the terminal, never through console", () => {
   const logged = [], written = [];
   for (const method of Object.keys(realConsole)) console[method] = (...args) => logged.push(args.join(" "));

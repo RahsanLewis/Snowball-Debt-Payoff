@@ -52,7 +52,7 @@ const lastThreeMonths = () => {
   return { start_date: start.toISOString().slice(0, 10), end_date: today.toISOString().slice(0, 10) };
 };
 const list = async () => (await (await connections.GET()).json()).connections;
-const users = Array.from({ length: 14 }, (_, index) => `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`);
+const users = Array.from({ length: 15 }, (_, index) => `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`);
 let testDb;
 
 before(async () => {
@@ -478,6 +478,58 @@ test("with the dev-only option, a refresh prints each alert to the terminal and 
   setTerminal(true); process.env.NODE_ENV = "production";
   await refresh();
   assert.deepEqual([logged, written], [counts, []], "a production build never prints details");
+});
+
+test("a refresh still saves everything with one fraud setting missing, a hung detector, or the detector's history and habit fields", async (t) => {
+  user = users[14];
+  const originals = { fetchCards: plaid.fetchCards, transactions: plaid.transactions, fetch: globalThis.fetch, info: console.info, timeout: AbortSignal.timeout };
+  t.after(() => {
+    plaid.fetchCards = originals.fetchCards; plaid.transactions = originals.transactions;
+    globalThis.fetch = originals.fetch; console.info = originals.info; AbortSignal.timeout = originals.timeout;
+    delete process.env.FRAUD_API_URL; delete process.env.FRAUD_API_KEY;
+  });
+  await linkTwo(t, "g");
+  plaid.transactions = async (token, accountIds) => [{ accountId: accountIds[0], date: "2026-11-20", amount: 18.4, pending: false, category: null, name: "MADE UP COFFEE",
+    transactionId: `txn-${token}`, pendingTransactionId: null, authorizedDate: null, merchantName: "Made Up Coffee", paymentChannel: "in store", personalFinanceCategory: null }];
+  const limits = [], logged = [];
+  let sent = 0, aborted = 0, respond;
+  globalThis.fetch = (url, init) => { sent++; return respond(init); };
+  console.info = (...args) => logged.push(args.join(" "));
+  // The real time limit, cut to 20 ms; a longer timer keeps the process alive until it fires.
+  AbortSignal.timeout = (ms) => { limits.push(ms); return originals.timeout.call(AbortSignal, 20); };
+  const hang = (init) => new Promise((_, reject) => {
+    const alive = setTimeout(() => reject(new Error("never cut off")), 2000);
+    init.signal.addEventListener("abort", () => { clearTimeout(alive); aborted++; reject(init.signal.reason); });
+  });
+  const answer = async () => new Response(JSON.stringify({ purchases: [
+    { transaction_id: "txn-access-sandbox-g1", score: 0.99, alert: false, not_enough_history: true, habit_rule_applied: false },
+    { transaction_id: "txn-access-sandbox-g2", score: 0.98, alert: false, not_enough_history: false, habit_rule_applied: true },
+  ], skipped: [] }));
+  const url = "https://fraud.test", key = "made-up-key";
+  const cases = [
+    { name: "only the address set", url, respond: answer, sent: 0, line: "fraud scoring: not scored (not configured)" },
+    { name: "only the key set", key, respond: answer, sent: 0, line: "fraud scoring: not scored (not configured)" },
+    { name: "a detector that hangs", url, key, respond: hang, sent: 1, line: "fraud scoring: not scored (timeout)" },
+    { name: "history and habit fields", url, key, respond: answer, sent: 1, line: "fraud scoring: 2 scored, 0 skipped, 0 alerts" },
+  ];
+  for (const [index, now] of cases.entries()) {
+    delete process.env.FRAUD_API_URL; delete process.env.FRAUD_API_KEY;
+    if (now.url) process.env.FRAUD_API_URL = now.url;
+    if (now.key) process.env.FRAUD_API_KEY = now.key;
+    respond = now.respond; sent = 0; logged.length = 0;
+    const balance = 800 + index;
+    plaid.fetchCards = async (token) => ({ cards: [{ ...(await originals.fetchCards()).cards[0], id: `card-${token}`, balance }], fetchedAt: "2026-11-28T09:00:00.000Z" });
+    const response = await connections.POST(request("/api/connections", "POST", {}));
+    assert.equal(response.status, 200, now.name);
+    const refreshed = (await response.json()).connections;
+    assert.deepEqual(refreshed.map((connection) => [connection.cards[0].balance, connection.error]), [[balance, null], [balance, null]], now.name);
+    const history = (await testDb.client.query("select balance_cents from balance_history where user_id = $1 and source = 'recorded' and day = '2026-11-28'", [user])).rows;
+    assert.deepEqual(history.map((row) => Number(row.balance_cents)), [balance * 100, balance * 100], now.name);
+    assert.equal(sent, now.sent, now.name);
+    assert.deepEqual(logged, [now.line], now.name);
+  }
+  assert.equal(aborted, 1, "the hung request was cut off by the time limit");
+  assert.deepEqual(limits, [10_000, 10_000], "a refresh waits at most 10 seconds");
 });
 
 test("signed-out requests are refused and change nothing", async () => {
