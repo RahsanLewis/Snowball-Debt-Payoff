@@ -1,6 +1,10 @@
 # Snowball
 
-Snowball is a local web app prototype for people who want a clearer picture of their credit-card debt. It connects real credit-card accounts through Plaid Production and brings balances, APRs, minimum payments, and due dates into one dashboard. The current prototype supports US credit cards.
+Snowball is a web app prototype for people who want a clearer picture of their credit-card debt. It connects real credit-card accounts through Plaid Production and brings balances, APRs, minimum payments, and due dates into one dashboard. The current prototype supports US credit cards.
+
+**[Try the demo](https://snowball-demo-navy.vercel.app/demo)**: no account needed, and all the data is made up.
+
+The demo is hosted on Vercel. The real app, with bank connections, runs only locally: see [Getting Started](#getting-started).
 
 ## Features
 
@@ -179,6 +183,10 @@ All four variables are read only on the server.
 - **The day never moves.** The demo always takes place on the day its fraud results were made, because the detector's text names a date. The banner says which day.
 - **The fraud results are real but saved.** `src/demo/saved-alerts.json` holds what the detector answered about the demo's made-up purchases: one it flagged and an ordinary one it left alone. The purchases were written to show one of each, so they say nothing about accuracy. The detector was trained on simulated data.
 
+**Where it's hosted**: the public demo is a Vercel project with no environment variables, at <https://snowball-demo-navy.vercel.app/demo>.
+
+**Never add environment variables to that Vercel project.** Having none is what keeps the site to the landing page, About, and the demo. Adding them could turn on sign-in, the database, or bank connections on a public site, and would put real secrets there. The real app's settings belong only in `.env.local` on your computer.
+
 **Hosting it by itself**: with no environment variables at all, `npm run build` and `npx next start` serve the landing page, About, and the demo. The landing page then offers only the demo, private and sign-in pages lead back to it, and every API route answers 401 (the pace check, 404). Sign-in counts as set up only when both Supabase values are set at build time, so a build missing one also shows this version of the landing page.
 
 To make the results again, with the detector running on this computer with LLM credentials:
@@ -263,7 +271,7 @@ Saving a plan freezes its payoff projection: the total owed at the end of each m
 
 ### Prototype limitations
 
-This is a local prototype that uses real bank data through Plaid Production. Connections and payoff plans are stored in Postgres and survive restarts. Account actions (connect, refresh, disconnect, save plan) for one user run one at a time; the lock expires after 90 seconds, so an action that runs longer could overlap another.
+The real app is a prototype that runs only locally and uses real bank data through Plaid Production; only the [demo](#public-demo), which uses made-up data, is hosted. Connections and payoff plans are stored in Postgres and survive restarts. Account actions (connect, refresh, disconnect, save plan) for one user run one at a time; the lock expires after 90 seconds, so an action that runs longer could overlap another.
 
 Loading your connections, saved plan, or a card's statements gives up after 30 seconds and shows that section's error; balance changes are hidden instead. Actions that call Plaid (connect, refresh, disconnect) and saving a plan have no time limit, since a real refresh can take a while.
 
@@ -271,7 +279,7 @@ If `TOKEN_ENCRYPTION_KEY` changes or is lost, stored tokens can't be decrypted. 
 
 Debt fields depend on the institution. Missing values display as “Not provided”; zero is preserved. The total owed sums only returned USD balances and shows how many cards are included. After a refresh error, it can include previously fetched data. Refreshing does not guarantee live institution data; the timestamp records when this app fetched details.
 
-Reconnecting the same institution can create duplicate Items/cards and double-count balances. Disconnect the earlier connection first. Returning from an OAuth bank in a different tab or browser can't resume Link; connect again from the Cards page. A bank connected before Snowball asked for transactions and statements must be disconnected and connected again to share them, which also removes its balance history. Snowball lists and opens statements but doesn't read them yet, and plans a 0% promo rate as lasting until the bank reports a new rate. Automatic refresh happens only while Snowball is open, since it runs locally, and the scheduled pace check runs only when something calls its route while the server is up; Plaid webhooks, account deletion, issuer-specific minimum-payment formulas, and payment scheduling are future work.
+Reconnecting the same institution can create duplicate Items/cards and double-count balances. Disconnect the earlier connection first. Returning from an OAuth bank in a different tab or browser can't resume Link; connect again from the Cards page. A bank connected before Snowball asked for transactions and statements must be disconnected and connected again to share them, which also removes its balance history. Snowball lists and opens statements but doesn't read them yet, and plans a 0% promo rate as lasting until the bank reports a new rate. Automatic refresh happens only while Snowball is open, since the real app runs locally, and the scheduled pace check runs only when something calls its route while the server is up; Plaid webhooks, account deletion, issuer-specific minimum-payment formulas, and payment scheduling are future work.
 
 See the [Plaid Quickstart](https://plaid.com/docs/quickstart/), [Liabilities documentation](https://plaid.com/docs/liabilities/), and [OAuth guide](https://plaid.com/docs/link/oauth/) for integration details.
 
