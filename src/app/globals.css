@@ -317,6 +317,14 @@ a.link-text:hover { text-decoration: underline; }
 .empty p { margin-bottom: 1.9rem; font-size: 1.15rem; text-wrap: balance; }
 .empty-inline { display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; }
 
+/* Purchases flagged for review. Neutral, not red: a flag isn't a finding of fraud. */
+.alert { padding: 1.1rem 0; border-top: 1px solid var(--line); }
+.alert p { margin: 0 0 0.8rem; }
+.alert-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.alert-head h3 { min-width: 0; font-size: 1.05rem; font-weight: 600; overflow-wrap: anywhere; }
+.alert-facts { font-size: 0.87rem; }
+.alert-example { margin-right: 0.5rem; padding: 0.1rem 0.45rem; border-radius: var(--radius-sm); background: var(--fill); color: var(--muted); font-size: 0.75rem; font-weight: 600; }
+
 /* Balance change: going down is good (green), going up is bad (red). */
 .balance-change { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.5rem; }
 .row .balance-change { position: relative; z-index: 1; justify-content: flex-end; }

@@ -39,6 +39,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     </form>}
     <ul className="rows group">
       {user.providers.includes("email") && <li><Link className="row compact" href="/reset-password"><span className="row-main">Change password</span><span className="chev" aria-hidden="true">›</span></Link></li>}
+      <li><Link className="row compact" href="/alerts"><span className="row-main">Alerts</span><span className="chev" aria-hidden="true">›</span></Link></li>
       <li><Link className="row compact" href="/about"><span className="row-main">About Snowball</span><span className="chev" aria-hidden="true">›</span></Link></li>
     </ul>
     <form action={signOut}><button className="row-button danger-text">Sign out</button></form>

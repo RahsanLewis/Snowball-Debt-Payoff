@@ -18,6 +18,7 @@ Snowball is a local web app prototype for people who want a clearer picture of t
 - Or pick the month you want to be debt-free, and the slider moves to the payment it takes. See a good value payment marked on the slider, the savings compared with the lowest payment, the total paid, and the first month's split, then save the plan that fits.
 - See your **pace** against the saved plan: at each month's end Snowball compares the total owed with what the plan had for that month when it was saved, and says whether you're behind, on pace (within 5% of one monthly payment), or ahead, on the Cards home page and in detail on the Plan page. Behind shows the later month you're heading for and a **catch-up payment** to review and save; ahead shows the earlier month and roughly how much less interest; and **milestones** (a card paid off, the debt down by a quarter, half, and three quarters, debt-free) are listed as they're reached. A chart sets the plan as saved against what was really owed.
 - Optionally get **pace emails**: one when you fall behind (once per slip) and one for each milestone, with no amounts, card names, or bank names in them. A scheduled daily check sends them; they're on by default once set up, with a switch on the **Account** page and an unsubscribe link in every email.
+- Where a [fraud detector](#fraud-scoring-and-alerts-optional) is set up, see **alerts**: recent purchases flagged for review, each with a plain-English explanation, at the top of the Cards home page. Answer **I recognize this** or **I don't recognize this**; the second says to call the number on the card, since Snowball can't dispute a charge. The **Alerts** page, linked from Account, lists them all and lets an answer be changed. A flag never means confirmed fraud.
 - Find calculation assumptions, data notes, and session limitations on the **About** page and in small (i) and * info pop-ups instead of on the main screens.
 - Signed-out visitors get a landing page: what Snowball does, a preview of the home page drawn with sample numbers (labelled as an example), how it works in three steps, and how it handles bank data. On wide screens the sign-in, sign-up, and password pages show the form beside a brand panel.
 - Use a black-and-white interface with blue as the accent (buttons, links, selection, charts, and the logo): a sidebar on wide screens and a bottom tab bar on phones, figures and lists set straight on the page and divided by hairlines rather than boxed (only controls, notices, and pop-ups keep an edge), the Plus Jakarta Sans typeface, and automatic light and dark mode. It respects the system's reduced-motion setting.
@@ -279,8 +280,9 @@ snowball/
 │   │   ├── auth/
 │   │   │   ├── callback/route.ts        # Finishes Google sign-in
 │   │   │   └── confirm/route.ts         # Email confirmation and reset links
-│   │   ├── about/page.tsx               # Assumptions, pace, data, bank connections, and account notes
-│   │   ├── account/page.tsx             # Email, sign-in method, pace emails switch, change password, About, sign out
+│   │   ├── about/page.tsx               # Assumptions, pace, data, flagged purchases, bank connections, and account notes
+│   │   ├── account/page.tsx             # Email, sign-in method, pace emails switch, change password, Alerts, About, sign out
+│   │   ├── alerts/page.tsx              # Every alert and its answer
 │   │   ├── cards/
 │   │   │   ├── page.tsx                 # Redirects older /cards links home
 │   │   │   └── [id]/page.tsx            # One card's details and disconnect
@@ -298,8 +300,9 @@ snowball/
 │   │   ├── balance-change.tsx           # Balance change label that switches between % and $
 │   │   ├── cards.tsx                    # Card list with each card's share of the debt, sorting, card detail, statements
 │   │   ├── charts.tsx                   # Balance history, payoff projection, and pace charts, credit use bar
-│   │   ├── connections-provider.tsx     # Shared connections, Plaid Link (and OAuth resume), status messages
-│   │   ├── dashboard.tsx                # Cards home page: total and its history, next payment, plan summary, cards
+│   │   ├── connections-provider.tsx     # Shared connections and alerts, Plaid Link (and OAuth resume), status messages
+│   │   ├── dashboard.tsx                # Cards home page: open alerts, total and its history, next payment, plan summary, cards
+│   │   ├── fraud-alerts.tsx             # Alert cards, the home page's open alerts, and the full list
 │   │   ├── info-tip.tsx                 # (i) and * info pop-ups
 │   │   ├── landing.tsx                  # Signed-out home: pitch, sample preview, how it works, data handling
 │   │   ├── oauth-return.tsx             # OAuth return status, or an expired-connection message
