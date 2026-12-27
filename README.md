@@ -152,6 +152,8 @@ Flagged purchases become **alerts**:
 
 To look at alerts without having a real one, set `FRAUD_DEMO_ALERTS=true` and restart `npm run dev`. Three made-up alerts marked **Example** appear, one for each state of an explanation. They work with the detector off, are never saved or sent anywhere, and forget their answers when the dev server restarts. A production build ignores the setting.
 
+To check the connection to a real detector running on this computer, `node --env-file=.env.local scripts/try-fraud-detector.mjs` sends it made-up purchases and prints what `/score` and `/explain` answer. It refuses any other address and never reads your account or database. If the detector has LLM credentials, each alert makes 2 paid LLM requests.
+
 To see which purchases were flagged while developing, also set `FRAUD_PRINT_ALERTS=true`. After the counts line, each alert is printed with its date (the day it was authorised, or posted when Plaid has no authorised date), merchant (Plaid's merchant name, or the statement text), amount, and fraud score. A second line has Plaid's primary and detailed category, its confidence in them, and the payment channel, with `none` for anything Plaid didn't give (Plaid's own `UNKNOWN` confidence is printed as it is):
 
 ```text
@@ -354,6 +356,7 @@ snowball/
 │       ├── summary.ts                   # Total owed, next payment due, credit use, and debt split
 │       ├── summary.test.cjs             # Total owed, next payment, credit use, and debt split tests
 │       └── types.ts
+├── scripts/try-fraud-detector.mjs   # Dev only: made-up purchases through a local fraud detector
 ├── docs/agents/                     # Agent skill settings: issue tracker, triage labels, domain docs
 ├── docs/adr/                        # Architecture decision records (0001: pace against a projection frozen at save)
 ├── drizzle/                         # SQL migrations (0001 removes Sandbox data) and snapshots
@@ -388,6 +391,7 @@ Available checks, subject to the approval workflow:
 - `npm run typecheck` — TypeScript validation without incremental cache output.
 - `npm run build` — production compilation; writes `.next/`, may update generated Next.js typings, and downloads the Plus Jakarta Sans font files from Google Fonts.
 - `npm run dev` — local browser walkthrough over HTTPS; writes development output to `.next/` and certificates to `certificates/` (first run asks to trust a local certificate authority), and calls Supabase when signing in and Plaid Production (your real banks) when connecting, refreshing (including automatic refreshes when the app is opened and a bank is due), or disconnecting.
+- `node --env-file=.env.local scripts/try-fraud-detector.mjs` — sends made-up purchases to the fraud detector on this computer, which can make paid LLM requests.
 - `npx drizzle-kit generate` — writes a new migration to `drizzle/` after schema changes; needs no database.
 - `npx drizzle-kit migrate` — applies migrations to the database in `MIGRATION_DATABASE_URL` (or `DATABASE_URL`).
 
