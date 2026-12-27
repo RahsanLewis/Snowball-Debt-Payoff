@@ -58,7 +58,7 @@ Access tokens are stored encrypted in Postgres, decrypted only for Plaid calls, 
 
 **1. Obtain the project**
 
-If you already have this folder, open it in your terminal. Otherwise, replace `<repository-url>` below with the actual repository URL; no remote URL is configured in this project folder.
+If you already have this folder, open it in your terminal. Otherwise, clone it:
 
 ```bash
 git clone https://github.com/RahsanLewis/Snowball-Debt-Payoff.git snowball
