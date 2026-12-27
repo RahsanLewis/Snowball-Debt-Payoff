@@ -1,12 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { dueDate, money } from "@/lib/format";
 import { dateKey, nextPaymentDue, totalOwed } from "@/lib/summary";
+import { AppLink, useAppSource } from "./app-source";
 import { BalanceChange } from "./balance-change";
 import { CardGroups } from "./cards";
 import { BalanceHistoryChart } from "./charts";
-import { useConnections } from "./connections-provider";
+import { useConnections } from "./connections-context";
 import { OpenAlerts } from "./fraud-alerts";
 import { InfoTip } from "./info-tip";
 import { PlanSummary } from "./payoff-plan";
@@ -14,6 +14,7 @@ import { PlanSummary } from "./payoff-plan";
 // Home: purchases flagged for review, the total, what's next, and every card. Details live on each card's page, /plan, and /about.
 export function Dashboard() {
   const { data, changes, loading, disabled, connect, refresh } = useConnections();
+  const { now } = useAppSource();
   if (loading) return <p className="muted" role="status">Loading…</p>;
   if (!data.connections.length) return <><OpenAlerts /><section className="empty">
     <h1>All your card debt in one place.</h1>
@@ -23,13 +24,13 @@ export function Dashboard() {
 
   const { totalUsd, included, count } = totalOwed(data.connections);
   const history = changes?.series.total;
-  const next = nextPaymentDue(data.connections, dateKey(new Date()));
+  const next = nextPaymentDue(data.connections, dateKey(now()));
   return <>
     <OpenAlerts />
     <div className="overview">
     <section className="hero hero-panel">
       <h1 className="label">Total owed <InfoTip label="About this total">
-        Combined USD balance from your last refresh{included < count ? `; ${count - included} of ${count} cards without a USD balance aren’t included` : ""}. <Link href="/about#data">About your data</Link>
+        Combined USD balance from your last refresh{included < count ? `; ${count - included} of ${count} cards without a USD balance aren’t included` : ""}. <AppLink href="/about#data">About your data</AppLink>
       </InfoTip></h1>
       <p className="hero-amount">{included ? money(totalUsd, "USD") : "—"}</p>
       {included > 0 && <BalanceChange comparison={changes?.total} currency="USD" />}
@@ -39,11 +40,11 @@ export function Dashboard() {
       </>}
     </section>
     <div className="tiles">
-      {next ? <Link className="tile" href={`/cards/${encodeURIComponent(next.card.id)}`}>
+      {next ? <AppLink className="tile" href={`/cards/${encodeURIComponent(next.card.id)}`}>
         <span className="tile-label">Next payment</span>
         <span className="tile-value">{dueDate(next.card.dueDate)}</span>
         <span className="muted">{money(next.card.minimumPayment, next.card.currency)} minimum · {next.card.name}</span>
-      </Link> : <div className="tile">
+      </AppLink> : <div className="tile">
         <span className="tile-label">Next payment</span>
         <span className="tile-value muted">None due</span>
       </div>}

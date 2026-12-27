@@ -1,17 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import type { SavedPlanView } from "@/lib/save-plan";
 import type { Connection, PayoffPlan, PlanPayment } from "@/lib/types";
 import { addMonths, catchUpPayment, clampPayment, monthsUntilTarget, movePayment, parsePayment, paymentAt, payoffModel, positionFor, reviewedFigures, SLIDER_MAX, type Estimate, type PayoffModel } from "@/lib/payoff-plan";
-import { fetchJson, PAGE_LOAD_TIMEOUT_MS } from "@/lib/fetch-json";
 import { dollars, dueDate, monthLabel } from "@/lib/format";
 import { lastDayOf, plannedInterestLeft, type MonthCheck, type Milestone, type PaceView } from "@/lib/pace";
+import { AppLink, useAppSource } from "./app-source";
 import { PaceChart, PayoffProjectionChart } from "./charts";
-import { useConnections } from "./connections-provider";
+import { useConnections } from "./connections-context";
 import { InfoTip } from "./info-tip";
-
-type Saved = { plan: PayoffPlan | null; stale: boolean; needsRecalculation: boolean };
 
 // Whole-dollar amounts drop the cents.
 const shortDollars = (cents: number) => cents % 100 ? dollars(cents) : dollars(cents).slice(0, -3);
@@ -34,7 +32,7 @@ function PayoffMonthPicker({ id, model, value, onChange, disabled }: {
     return { name, key, available: key === value || model.paymentFor(key) !== null };
   });
   const tabKey = options.find((option) => option.key === value)?.key ?? options.find((option) => option.available)?.key;
-  const duration = monthsUntilTarget(value);
+  const duration = monthsUntilTarget(value, useAppSource().now());
 
   // Skips months that can't be picked.
   function move(key: string, offset: number) {
@@ -77,7 +75,7 @@ function rateSummary(payment: PlanPayment): string {
 
 function PaymentLabel() {
   return <p className="label">Monthly payment <InfoTip label="How this payment is calculated">
-    Avalanche: every card gets its minimum, and the rest goes to the highest APR. Interest is charged daily, as card issuers do. An estimate, not a guarantee. <Link href="/about#estimates">How estimates work</Link>
+    Avalanche: every card gets its minimum, and the rest goes to the highest APR. Interest is charged daily, as card issuers do. An estimate, not a guarantee. <AppLink href="/about#estimates">How estimates work</AppLink>
   </InfoTip></p>;
 }
 
@@ -95,7 +93,8 @@ function FirstMonth({ plan }: { plan: Estimate }) {
 }
 
 function useSavedPlan(connections: Connection[]) {
-  const [saved, setSaved] = useState<Saved>({ plan: null, stale: false, needsRecalculation: false });
+  const { loadPlan } = useAppSource();
+  const [saved, setSaved] = useState<SavedPlanView>({ plan: null, stale: false, needsRecalculation: false });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   // Stays true while a later load runs, so the slider isn't replaced by "Loading…".
@@ -105,26 +104,26 @@ function useSavedPlan(connections: Connection[]) {
     let active = true;
     const current = ++revision.current;
     setLoading(true); setLoadError(false);
-    fetchJson<Saved>("/api/payoff-plan", { timeoutMs: PAGE_LOAD_TIMEOUT_MS, fallback: "Couldn’t load your plan." }).then((data) => { if (active && current === revision.current) { setSaved(data); setReady(true); } })
+    loadPlan().then((data) => { if (active && current === revision.current) { setSaved(data); setReady(true); } })
       .catch(() => { if (active && current === revision.current) setLoadError(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [connections]);
+  }, [connections, loadPlan]);
   return { saved, setSaved, loading, loadError, ready, revision };
 }
 
 // Pace for the saved plan, loaded again whenever the plan or the cards change. Null until it has
 // loaded, and when it can't be: pace is extra, so the plan is shown without it.
 function usePace(plan: PayoffPlan | null, connections: Connection[]): PaceView | null {
+  const { loadPace } = useAppSource();
   const [pace, setPace] = useState<PaceView | null>(null);
   useEffect(() => {
     let active = true;
     setPace(null);
     if (!plan) return;
-    fetchJson<PaceView>("/api/pace", { timeoutMs: PAGE_LOAD_TIMEOUT_MS, fallback: "Couldn’t load your pace." })
-      .then((data) => { if (active) setPace(data); }).catch(() => {});
+    loadPace().then((data) => { if (active) setPace(data); }).catch(() => {});
     return () => { active = false; };
-  }, [plan, connections]);
+  }, [plan, connections, loadPace]);
   return pace;
 }
 
@@ -141,7 +140,7 @@ export function PlanSummary({ connections }: { connections: Connection[] }) {
   const plan = saved.plan;
   const pace = usePace(plan, connections);
   const latest = pace?.state === "tracked" ? pace.months.at(-1) : undefined;
-  return <Link className="tile" href="/plan">
+  return <AppLink className="tile" href="/plan">
     <span className="tile-label">Payoff plan{!loading && !loadError && plan && saved.stale && <span className="flag">Needs update</span>}</span>
     <span className={`tile-value${plan ? "" : " muted"}`}>{loading ? "…" : loadError ? "Couldn’t load" : plan ? <PaymentAmount plan={plan} /> : "Not set up"}</span>
     {plan ? <span className="muted">Debt-free by {monthLabel(plan.estimatedPayoffMonth)}</span>
@@ -149,19 +148,20 @@ export function PlanSummary({ connections }: { connections: Connection[] }) {
     {plan && latest && (latest.status
       ? <span className={`pace-line pace-${latest.status}`}>{paceHeadline(latest)}<span className="muted"> at the end of {monthLabel(latest.month)}</span></span>
       : <span className="pace-line muted">Pace couldn’t be checked for {monthLabel(latest.month)}</span>)}
-  </Link>;
+  </AppLink>;
 }
 
 // Today, kept current when someone comes back to a page left open overnight: interest is counted
 // from today, and the server calculates with its own date when saving.
 const utcDay = (date: Date) => date.toISOString().slice(0, 10);
 function useToday() {
-  const [now, setNow] = useState(() => new Date());
+  const { now: read } = useAppSource();
+  const [now, setNow] = useState(read);
   useEffect(() => {
-    const update = () => setNow((current) => utcDay(current) === utcDay(new Date()) ? current : new Date());
+    const update = () => setNow((current) => utcDay(current) === utcDay(read()) ? current : read());
     document.addEventListener("visibilitychange", update);
     return () => document.removeEventListener("visibilitychange", update);
-  }, []);
+  }, [read]);
   return now;
 }
 
@@ -222,7 +222,7 @@ function PaymentSlider({ model, cents, valueText, onChange, disabled }: {
       {goodValue !== null && <span className="good-value">
         <span className="good-value-dot" aria-hidden="true" />
         <button type="button" className="text-button" disabled={disabled} onClick={() => onChange(goodValue)}>Good value {shortDollars(goodValue)}</button>
-        <InfoTip label="What good value means">From here up, at least half of each payment goes to your debt. Below it, most goes to interest at first, so small cuts can add years. Paying more still saves interest, but each extra dollar saves less time. A rule of thumb, not advice. <Link href="/about#estimates">How estimates work</Link></InfoTip>
+        <InfoTip label="What good value means">From here up, at least half of each payment goes to your debt. Below it, most goes to interest at first, so small cuts can add years. Paying more still saves interest, but each extra dollar saves less time. A rule of thumb, not advice. <AppLink href="/about#estimates">How estimates work</AppLink></InfoTip>
       </span>}
       <span><span className="sr-only">Highest payment </span>{shortDollars(model.highestCents)} <InfoTip label="Why the slider stops here">{whyHighest(model)}</InfoTip></span>
     </div>
@@ -274,7 +274,7 @@ function PaceSection({ pace, plan, model, expected, owedCents, today, onCatchUp,
   const debtFree = pace.milestones.some((milestone) => milestone.kind === "debt_free") && owedCents === 0;
   return <section className="panel group pace" aria-labelledby="pace-title">
     <h2 className="panel-title" id="pace-title">Pace <InfoTip label="How pace is worked out">
-      At the end of each month, the total you owe is compared with what your plan had for that month when you saved it. Within {dollars(pace.toleranceCents)} (5% of your monthly payment) is on pace. <Link href="/about#pace">How pace works</Link>
+      At the end of each month, the total you owe is compared with what your plan had for that month when you saved it. Within {dollars(pace.toleranceCents)} (5% of your monthly payment) is on pace. <AppLink href="/about#pace">How pace works</AppLink>
     </InfoTip></h2>
     {debtFree ? <p className="pace-status pace-ahead">You’re debt-free.</p>
       : !latest ? <p className="muted">Your first pace check comes at the end of {monthLabel(addMonths(plan.startMonth, 1))}, your plan’s first payment month.</p>
@@ -314,6 +314,7 @@ export function PayoffPlanPanel() {
   const connections = data.connections;
   const { saved, setSaved, loading, loadError, ready, revision } = useSavedPlan(connections);
   const now = useToday();
+  const { savePlan } = useAppSource();
   // The payment chosen on this page; null until then, when the saved plan's (or the lowest) is used.
   const [chosen, setChosen] = useState<number | null>(null);
   const [picking, setPicking] = useState(false);
@@ -369,8 +370,7 @@ export function PayoffPlanPanel() {
     setSaving(true); setProblem(""); setNote("");
     ++revision.current;
     try {
-      setSaved(await fetchJson<Saved>("/api/payoff-plan", { method: "POST", fallback: "Couldn’t save your plan. Please try again.",
-        body: { monthlyBudgetCents: calculated.monthlyBudgetCents, reviewed: reviewedFigures(calculated) } }));
+      setSaved(await savePlan({ monthlyBudgetCents: calculated.monthlyBudgetCents, reviewed: reviewedFigures(calculated) }));
       setChosen(null); setPicking(false); setNote("Plan saved.");
     } catch (error) { setProblem(error instanceof Error ? error.message : "Couldn’t save your plan."); }
     finally { setSaving(false); }
@@ -382,7 +382,7 @@ export function PayoffPlanPanel() {
     {waiting ? <p className="muted" role="status">Loading…</p>
       : !hasCards ? <div className="empty-inline">
         <p className="muted">Connect a card to create a payoff plan.</p>
-        <Link className="primary" href="/">Go to cards</Link>
+        <AppLink className="primary" href="/">Go to cards</AppLink>
       </div>
       : loadError ? <p className="notice error" role="alert">Couldn’t load your plan. Reload this page to try again.</p>
       : model && estimate && cents !== null ? <>

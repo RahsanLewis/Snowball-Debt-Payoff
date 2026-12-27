@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { dollars, dueDate, money } from "@/lib/format";
 import type { AlertChange, FraudAlert } from "@/lib/types";
-import { useConnections } from "./connections-provider";
+import { AppLink } from "./app-source";
+import { useConnections } from "./connections-context";
 
 // Alerts that still need the person: unanswered ones, and unrecognized ones until they select Done.
 const isOpen = (alert: FraudAlert) => alert.answer === null || (alert.answer === "not_recognized" && !alert.done);
@@ -68,7 +68,7 @@ export function OpenAlerts() {
   return <section className="group alerts" aria-labelledby="alerts-title">
     <header className="section-head">
       <h2 id="alerts-title">{open.length === 1 ? "1 purchase flagged" : `${open.length} purchases flagged`}</h2>
-      <Link className="link-text" href="/alerts">All alerts</Link>
+      <AppLink className="link-text" href="/alerts">All alerts</AppLink>
     </header>
     <p className="muted">{FLAGGED_NOTE}</p>
     {open.map((alert) => <AlertCard key={alert.id} alert={alert} />)}
@@ -80,7 +80,7 @@ export function AllAlerts() {
   const { alerts, alertsError } = useConnections();
   return <div className="narrow">
     <h1 className="page-title">Alerts</h1>
-    <p className="muted subtitle">{FLAGGED_NOTE} <Link href="/about#alerts">How alerts work</Link></p>
+    <p className="muted subtitle">{FLAGGED_NOTE} <AppLink href="/about#alerts">How alerts work</AppLink></p>
     {alertsError && !alerts ? <p className="notice error" role="alert">Couldn’t load your alerts. Reload this page to try again.</p>
       : !alerts ? <p className="muted" role="status">Loading…</p>
       : !alerts.length ? <p className="muted">No purchases have been flagged.</p>

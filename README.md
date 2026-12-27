@@ -300,12 +300,16 @@ snowball/
 │   │   ├── client.ts                    # Server-only Postgres connection (Drizzle)
 │   │   └── schema.ts                    # Tables, row-level security, foreign keys
 │   ├── components/
+│   │   ├── about.tsx                    # What the About page says
+│   │   ├── app-source.tsx               # Where screens get the plan, pace, statements, today's date, and link addresses
+│   │   ├── site-source.ts               # The real app's source: the API
 │   │   ├── app-header.tsx               # Logo and navigation: sidebar, or top bar and bottom tab bar
 │   │   ├── auth-form.tsx                # Shared sign-in page frame, form, and Google button
 │   │   ├── balance-change.tsx           # Balance change label that switches between % and $
 │   │   ├── cards.tsx                    # Card list with each card's share of the debt, sorting, card detail, statements
 │   │   ├── charts.tsx                   # Balance history, payoff projection, and pace charts, credit use bar
-│   │   ├── connections-provider.tsx     # Shared connections and alerts, Plaid Link (and OAuth resume), status messages
+│   │   ├── connections-context.tsx      # The connections and alerts every screen reads, and the status line
+│   │   ├── connections-provider.tsx     # Loads and changes connections and alerts, Plaid Link (and OAuth resume)
 │   │   ├── dashboard.tsx                # Cards home page: open alerts, total and its history, next payment, plan summary, cards
 │   │   ├── fraud-alerts.tsx             # Alert cards, the home page's open alerts, and the full list
 │   │   ├── info-tip.tsx                 # (i) and * info pop-ups
@@ -352,6 +356,7 @@ snowball/
 │       ├── payoff-plan.test.cjs         # Calculator, ranking, and projection tests
 │       ├── payoff-plan-api.test.cjs     # API, sign-in requirement, and user isolation tests
 │       ├── connections-api.test.cjs     # Connect, refresh, automatic refresh, disconnect, and failure-handling tests
+│       ├── save-plan.ts                 # What saving a plan means: estimate, frozen projection, journey, out-of-date rule
 │       ├── store.ts                     # Account data in Postgres: connections, balance history, fraud alerts, payoff plan, pace emails sent, settings, account lock
 │       ├── store.test.cjs               # Account lock, encryption-at-rest, saved access, and migration tests
 │       ├── test-db.cjs                  # Test helper: PGlite with the real migrations

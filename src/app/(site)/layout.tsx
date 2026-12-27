@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AppHeader } from "@/components/app-header";
-import { ConnectionsProvider, StatusLine } from "@/components/connections-provider";
+import { StatusLine } from "@/components/connections-context";
+import { ConnectionsProvider } from "@/components/connections-provider";
 import { currentUser } from "@/lib/auth";
 
 // The real app: who is signed in, their connections, and the navigation.
