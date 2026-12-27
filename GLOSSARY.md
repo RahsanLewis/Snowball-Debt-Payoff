@@ -132,6 +132,14 @@ _Avoid_: Utilization, usage, credit ratio
 The total owed at the end of each month of an estimate or payoff plan, falling to zero in the payoff month.
 _Avoid_: Forecast, schedule, amortization
 
+**Fraud score**:
+A number from 0 to 1 that Snowball's fraud detector gives a card purchase, judged against the person's own earlier purchases. Only card purchases get one; payments, fees, refunds, and other transactions are skipped.
+_Avoid_: Risk score, fraud probability, fraud rating
+
+**Alert**:
+A card purchase whose fraud score is at or above the fraud detector's threshold. An alert says the purchase was flagged for review, never that it is fraud.
+_Avoid_: Fraud, detection, hit, fraudulent purchase
+
 **Session**:
 A person's signed-in state with Snowball, from sign-in until sign-out or expiry.
 _Avoid_: Using it for saved account data
