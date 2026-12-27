@@ -50,6 +50,13 @@
       "when": 1797738176585,
       "tag": "0006_pace",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798394737361,
+      "tag": "0007_fraud_alerts",
+      "breakpoints": true
     }
   ]
 }

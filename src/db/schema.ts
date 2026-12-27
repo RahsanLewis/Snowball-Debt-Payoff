@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, date, index, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { authUsers } from "drizzle-orm/supabase";
 import type { Card, PayoffPlan } from "../lib/types";
 
@@ -38,6 +38,33 @@ export const balanceHistory = pgTable("balance_history", {
 }, (table) => [
   primaryKey({ columns: [table.plaidItemId, table.cardId, table.day] }),
   index("balance_history_user_id_idx").on(table.userId),
+]).enableRLS();
+
+// Purchases the fraud detector flagged, each once: when a pending charge posts under a new id, its row
+// takes the new id. The day and amount stay as they were flagged, to match the explanation.
+// explanation_tries and last_tried_at limit the retries. Removed with the connection.
+export const fraudAlerts = pgTable("fraud_alerts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => authUsers.id, { onDelete: "cascade" }),
+  plaidItemId: text("plaid_item_id").notNull().references(() => plaidItems.plaidItemId, { onDelete: "cascade" }),
+  cardId: text("card_id").notNull(),
+  transactionId: text("transaction_id").notNull(),
+  merchant: text("merchant").notNull(),
+  day: date("day", { mode: "string" }).notNull(),
+  amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+  // Only when the charge posted for a different amount.
+  postedAmountCents: bigint("posted_amount_cents", { mode: "number" }),
+  explanationStatus: text("explanation_status", { enum: ["waiting", "explained", "unavailable"] }).notNull().default("waiting"),
+  explanation: text("explanation"),
+  explanationTries: integer("explanation_tries").notNull().default(0),
+  lastTriedAt: timestamp("last_tried_at", { withTimezone: true }),
+  answer: text("answer", { enum: ["recognized", "not_recognized"] }),
+  // The person has finished with the steps shown after "I don't recognize this".
+  done: boolean("done").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  unique("fraud_alerts_user_transaction_unique").on(table.userId, table.transactionId),
+  index("fraud_alerts_plaid_item_id_idx").on(table.plaidItemId),
 ]).enableRLS();
 
 export const payoffPlans = pgTable("payoff_plans", {
