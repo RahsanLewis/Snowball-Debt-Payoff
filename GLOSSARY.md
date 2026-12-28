@@ -154,8 +154,12 @@ A person's signed-in state with Snowball, from sign-in until sign-out or expiry.
 _Avoid_: Using it for saved account data
 
 **Demo**:
-The public copy of Snowball's screens over made-up banks, cards, and purchases, open to anyone without signing in. What a visitor changes stays in their browser.
+The public copy of Snowball's screens over made-up banks, cards, and purchases, open to anyone without signing in. What a visitor changes stays in their browser; only a purchase they make up to be scored is sent, to the fraud detector.
 _Avoid_: Sandbox (that is Plaid's), trial, guest mode; example alerts are a separate thing for developers
+
+**Demo shopper**:
+The invented person whose earlier purchases the fraud detector compares a visitor's made-up purchase with. Not the person whose cards the demo shows.
+_Avoid_: Test user, sample user, demo user
 
 **Demo day**:
 The one day on which the demo always takes place: the day the fraud detector's saved results were made, because their text names a date.

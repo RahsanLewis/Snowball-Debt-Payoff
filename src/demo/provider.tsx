@@ -66,6 +66,7 @@ export function DemoShell({ children }: { children: ReactNode }) {
         <aside className="demo-banner" aria-label="About this demo">
           <p><strong>Demo, made-up data.</strong> No real banks, cards, or people. It’s always {longDate} here.</p>
           <div className="actions">
+            <AppLink className="link-text" href="/alerts/try-a-purchase">Try a purchase</AppLink>
             <AppLink className="link-text" href="/how-it-works">How this works</AppLink>
             <button type="button" className="text-button" disabled={!accounts} onClick={reset}>Reset demo</button>
           </div>

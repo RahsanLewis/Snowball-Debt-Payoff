@@ -39,17 +39,21 @@ net.Socket.prototype.connect=function(...args){const o=Array.isArray(args[0])?ar
   }
 
   const cookie = "sb-example-auth-token=base64-made-up";
-  for (const page of ["/demo", "/demo/cards/demo-everyday", "/demo/plan", "/demo/alerts", "/demo/how-it-works", "/demo/about"]) {
+  for (const page of ["/demo", "/demo/cards/demo-everyday", "/demo/plan", "/demo/alerts", "/demo/alerts/try-a-purchase", "/demo/how-it-works", "/demo/about"]) {
     const plain = await open(page), signedIn = await open(page, { headers: { cookie } });
     assert.deepEqual([plain.status, signedIn.status], [200, 200], page);
     const html = await plain.text();
     assert.match(html, /Demo, made-up data/, `${page} has no banner`);
     assert.equal(await signedIn.text(), html, `${page} differs with a sign-in cookie`);
     assert.equal(signedIn.headers.get("set-cookie"), null, page);
+    // The fraud detector's public demo: only the Try a purchase page may load code that calls it.
+    let callsDetector = false;
     for (const [, script] of html.matchAll(/src="(\/_next\/static\/[^"]+\.js[^"]*)"/g)) {
       const code = await (await open(script)).text();
       for (const real of ["cdn.plaid.com", "/api/connections", "/api/payoff-plan", "/api/fraud-alerts"]) assert.ok(!code.includes(real), `${page} loads code with ${real}`);
+      callsDetector ||= code.includes("onrender.com");
     }
+    assert.equal(callsDetector, page === "/demo/alerts/try-a-purchase", `${page} ${callsDetector ? "loads" : "doesn't load"} code that calls the detector`);
     console.log(`  ok ${page}`);
   }
   const landing = await (await open("/")).text();

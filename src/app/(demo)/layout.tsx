@@ -7,8 +7,9 @@ export const metadata: Metadata = {
 };
 
 // The public demo. It draws the real app's screens over made-up data in the visitor's browser, and
-// knows nothing about who is signed in. Nothing under here may import sign-in, the database, Plaid,
-// or the fraud detector; src/demo/isolation.test.cjs checks that.
+// knows nothing about who is signed in. Nothing under here may import sign-in, the database, or Plaid,
+// and only the Try a purchase page may make a request, to the fraud detector's public demo;
+// src/demo/isolation.test.cjs checks that.
 export default function DemoLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <DemoShell>{children}</DemoShell>;
 }

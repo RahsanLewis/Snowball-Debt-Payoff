@@ -34,10 +34,18 @@ function reach(entries) {
   }
   return { files: [...files].map((file) => path.relative(src, file)), packages: [...packages] };
 }
-const demo = reach([path.join(src, "app/layout.tsx"), path.join(src, "app/not-found.tsx"), ...filesUnder(path.join(src, "app/(demo)"))]);
+// The Try a purchase page is the one page that may call something outside the site. Every other page
+// is followed without it, and it is followed by itself.
+const TRY_PAGE = path.join(src, "app/(demo)/demo/alerts/try-a-purchase/page.tsx");
+const CLIENT = "demo/detector-client.ts", DETECTOR = "https://snowball-fraud-demo.onrender.com";
+const around = [path.join(src, "app/layout.tsx"), path.join(src, "app/not-found.tsx"), path.join(src, "app/(demo)/layout.tsx")];
+const demo = reach([...around, ...filesUnder(path.join(src, "app/(demo)")).filter((file) => file !== TRY_PAGE)]);
+const tryPage = reach([...around, TRY_PAGE]);
+const codeOf = (file) => withoutComments(read(path.join(src, file)));
 
 test("the demo loads only these packages: nothing for Plaid, the database, sign-in, email, or an LLM", () => {
   assert.deepEqual(demo.packages.sort(), ["next/font/google", "next/link", "next/navigation", "react", "recharts"]);
+  for (const name of tryPage.packages) assert.ok(demo.packages.includes(name), `Try a purchase loads ${name}`);
 });
 
 test("the demo reaches no server code, API helper, or detector client", () => {
@@ -45,16 +53,28 @@ test("the demo reaches no server code, API helper, or detector client", () => {
     "lib/refresh-connections.ts", "lib/pace-check.ts", "lib/email.ts", "lib/fetch-json.ts", "db/client.ts", "components/connections-provider.tsx", "components/site-source.ts"]) {
     assert.ok(fs.existsSync(path.join(src, file)), `${file} moved: update this list`);
     assert.ok(!demo.files.includes(file), `the demo reaches ${file}`);
+    assert.ok(!tryPage.files.includes(file), `Try a purchase reaches ${file}`);
   }
 });
 
 test("no code the demo reaches can make a request, run on the server for it, or read a setting", () => {
-  for (const file of demo.files.filter((name) => /\.tsx?$/.test(name))) {
-    const code = withoutComments(read(path.join(src, file)));
+  for (const file of new Set([...demo.files, ...tryPage.files].filter((name) => /\.tsx?$/.test(name)))) {
+    const code = codeOf(file);
     for (const forbidden of [/\bfetch\s*\(/, /XMLHttpRequest/, /sendBeacon/, /WebSocket/, /EventSource/, /\/api\//, /["']use server["']/, /process\.env/, /document\.cookie/, /sessionStorage/]) {
+      // The one exception. Every other rule still holds for this file, and the next test pins it down.
+      if (file === CLIENT && forbidden.source === /\bfetch\s*\(/.source) continue;
       assert.doesNotMatch(code, forbidden, `${file} has ${forbidden}`);
     }
   }
+});
+
+test("only the Try a purchase page can reach the detector's public demo, and that is the only address it can call", () => {
+  assert.ok(tryPage.files.includes(CLIENT));
+  for (const file of [CLIENT, "demo/try-session.ts", "demo/try-purchase.tsx"]) assert.ok(!demo.files.includes(file), `another page reaches ${file}`);
+  for (const file of demo.files.filter((name) => /\.tsx?$/.test(name))) assert.doesNotMatch(codeOf(file), /onrender\.com/, file);
+  const own = tryPage.files.filter((file) => !demo.files.includes(file));
+  assert.deepEqual(own.flatMap((file) => codeOf(file).match(/(?:https?|wss?):\/\/[^\s"'`]*/g) ?? []), [DETECTOR]);
+  assert.deepEqual(codeOf(CLIENT).match(/\bfetch\s*\([^,]*/g), ["fetch(DETECTOR_URL + path"]);
 });
 
 test("the demo draws the real app's screens rather than copies", () => {

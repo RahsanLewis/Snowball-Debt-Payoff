@@ -1,3 +1,4 @@
+import { AppLink } from "@/components/app-source";
 import { DEMO_COUNTS, DEMO_DAY, FLAGGED, LEFT_ALONE, type DetectorResult } from "@/demo/results";
 import { dollars, dueDate } from "@/lib/format";
 
@@ -16,7 +17,7 @@ function Result({ outcome, result, children }: { outcome: string; result: Detect
 // flagged purchases and never keeps scores, so this appears only in the demo.
 export function DetectorResults() {
   return <>
-    <p className="muted">These results were saved from an earlier run on {dueDate(DEMO_DAY)}; the demo doesn’t run the detector. It scored {DEMO_COUNTS.scored} made-up purchases and flagged {DEMO_COUNTS.alerts}.</p>
+    <p className="muted">These results were saved from an earlier run on {dueDate(DEMO_DAY)}, not scored live. The detector scored {DEMO_COUNTS.scored} made-up purchases and flagged {DEMO_COUNTS.alerts}. To see it score one live, <AppLink className="link-text" href="/alerts/try-a-purchase">try a purchase</AppLink>.</p>
     <ul className="detector-results">
       <Result outcome="Flagged" result={FLAGGED}>A much larger amount than usual, bought online.</Result>
       <Result outcome="Left alone" result={LEFT_ALONE}>A usual amount at a store this card uses every week.</Result>
