@@ -1,6 +1,6 @@
 // Runs the public demo's made-up purchases through a fraud detector on this computer and saves what
-// it answers in src/demo/saved-alerts.json, which the demo's Alerts and How this works pages show. This
-// script never reads your account, your banks, or the database.
+// it answers about the one it flags in src/demo/saved-alerts.json, the alert the demo shows. This script
+// never reads your account, your banks, or the database.
 //
 //   node --env-file=.env.local scripts/save-demo-alerts.mjs [--score-only] [YYYY-MM-DD]
 //
@@ -10,7 +10,7 @@
 // wrote the text. --score-only stops before explaining. Commit the file it writes; never edit it.
 import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
-import { demoLedger, FLAGGED_ID, ORDINARY_ID } from "../src/demo/ledger.ts";
+import { demoLedger, FLAGGED_ID } from "../src/demo/ledger.ts";
 
 const stop = (message) => { console.error(message); process.exit(1); };
 const key = process.env.FRAUD_API_KEY?.trim();
@@ -45,12 +45,10 @@ async function ask(path, body, seconds) {
 
 const { purchases, skipped } = await ask("/score", { transactions }, 30);
 const alerts = purchases.filter((item) => item.alert);
-const flagged = purchases.find((item) => item.transaction_id === FLAGGED_ID), ordinary = purchases.find((item) => item.transaction_id === ORDINARY_ID);
+const flagged = purchases.find((item) => item.transaction_id === FLAGGED_ID);
 console.log(`${day}: ${purchases.length} purchases scored, ${skipped.length} other transactions skipped, ${alerts.length} flagged.`);
 for (const item of alerts) console.log(`  flagged: ${item.transaction_id} (score ${item.score})`);
-console.log(`  ordinary purchase: score ${ordinary?.score}, flagged: ${ordinary?.alert}`);
 if (!flagged?.alert || alerts.length !== 1) stop("Nothing saved: the demo needs the one unusual purchase flagged and nothing else.");
-if (!ordinary || ordinary.alert || ordinary.habit_rule_applied || ordinary.not_enough_history) stop("Nothing saved: the ordinary purchase has to be left alone on its score.");
 if (scoreOnly) process.exit(0);
 
 const { explanations } = await ask("/explain", { transactions, transaction_ids: [FLAGGED_ID] }, 45);
@@ -61,7 +59,7 @@ if (explanation.written_by !== "llm") stop("Nothing saved: the detector used its
 // What the detector answered, word for word, and hashes that show the purchases it saw and that this
 // file wasn't edited afterwards.
 const sha256 = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
-const saved = { day, scored: purchases.length, skipped: skipped.length, alerts: alerts.length, flagged, ordinary, explanation, sentSha256: sha256(transactions) };
+const saved = { day, alerts: alerts.length, flagged, explanation, sentSha256: sha256(transactions) };
 const file = new URL("../src/demo/saved-alerts.json", import.meta.url);
 await writeFile(file, `${JSON.stringify({ ...saved, savedSha256: sha256(saved) }, null, 2)}\n`);
 console.log(`\n${explanation.alert_text}\n\nSaved to src/demo/saved-alerts.json.`);

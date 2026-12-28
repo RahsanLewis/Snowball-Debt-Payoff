@@ -1,5 +1,6 @@
 import { AppLink } from "@/components/app-source";
-import { DetectorResults } from "@/demo/detector-results";
+import { DEMO_DAY } from "@/demo/results";
+import { dueDate } from "@/lib/format";
 
 export default function HowItWorksPage() {
   return <article className="prose narrow">
@@ -17,9 +18,8 @@ export default function HowItWorksPage() {
       <li>For a flagged purchase, code works out why: the facts that raised its score the most, or the ones the large purchase rule went by.</li>
       <li>Claude, an AI model from Anthropic, turns those facts into a short explanation. The wording is checked against the facts, and a plain template is used if it fails. Purchases flagged by the large purchase rule always use the template.</li>
     </ol>
-    <p><AppLink href="/alerts/try-a-purchase">Try a purchase</AppLink> to see the model score one live. That page shows the facts themselves, without step 4.</p>
-    <DetectorResults />
-    <p>These two purchases were written to show one of each result. They show what the detector does, not how accurate it is.</p>
+    <p>The demo’s flagged purchase and its explanation were saved from a real run of the detector on made-up purchases on {dueDate(DEMO_DAY)}, not scored live.</p>
+    <p><AppLink href="/alerts/try-a-purchase">Try the fraud detector</AppLink> to see the model score a purchase live. That page shows the facts themselves, without step 4.</p>
 
     <h2>How well it works</h2>
     <p>The model was trained and tested on <strong>simulated</strong> card purchases. On its simulated test data it caught about 65% of the fraud, and about 89% of the purchases it flagged really were fraud.</p>

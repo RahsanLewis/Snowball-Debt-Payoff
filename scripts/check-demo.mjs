@@ -65,6 +65,9 @@ try {
     assert.deepEqual([plain.status, signedIn.status], [200, 200], page);
     const html = await plain.text();
     assert.match(html, /Demo, made-up data/, `${page} has no banner`);
+    const [button] = html.match(/<a [^>]*>Try the fraud detector<\/a>/) ?? [];
+    assert.ok(button?.includes('href="/demo/alerts/try-a-purchase"'), `${page}: the banner doesn't open Try a purchase`);
+    assert.equal(button.includes('aria-current="page"'), page === "/demo/alerts/try-a-purchase", `${page}: the banner's button and the current page`);
     assert.equal(await signedIn.text(), html, `${page} differs with a sign-in cookie`);
     assert.equal(signedIn.headers.get("set-cookie"), null, page);
     const code = await codeFor(open, html);
