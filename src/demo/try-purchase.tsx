@@ -1,15 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { AppLink } from "@/components/app-source";
 import {
   capitalized, CATEGORIES, CHANNELS, describePurchase, EXAMPLES, isComplete, MAX_AMOUNT, MIN_AMOUNT, outcomeOf, readAmount, samePurchase, shownScore,
   type Purchase, type PurchaseScore,
 } from "@/demo/purchase-result";
 import { createTrySession, type TryState } from "@/demo/try-session";
-
-// When the result sits beside the form: the same width as .try-grid in globals.css.
-const SIDE_BY_SIDE = "(min-width: 1100px)";
 
 const percent = (share: number) => `${share * 100}%`;
 
@@ -23,14 +20,12 @@ function ScoreBar({ score, threshold }: { score: number; threshold: number }) {
   </div>;
 }
 
-function Result({ purchase, score, earlier }: { purchase: Purchase; score: PurchaseScore; earlier: boolean }) {
-  const { headline, detail, reasonsTitle } = outcomeOf(score);
+function Details({ score }: { score: PurchaseScore }) {
+  const { detail, reasonsTitle } = outcomeOf(score);
   return <>
-    <p className="muted try-purchase-line">{earlier && <strong>Previous purchase: </strong>}{describePurchase(purchase)}</p>
-    <h3 className="try-headline">{headline}</h3>
     <p>{detail}</p>
     <ScoreBar score={score.score} threshold={score.threshold} />
-    {score.reasons.length ? <><h4>{reasonsTitle}</h4><ul>{score.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></>
+    {score.reasons.length ? <><h3>{reasonsTitle}</h3><ul>{score.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></>
       : <p className="muted">The detector gives reasons only when a score reaches the threshold.</p>}
   </>;
 }
@@ -43,6 +38,50 @@ function statusOf({ server, scoring, wait, failed, selected }: TryState) {
   if (wait) return "Too many purchases were scored in the last minute. You can score again shortly.";
   if (failed) return "The detector didn’t give an answer for that purchase. Try again in a moment.";
   return "";
+}
+
+// The latest result, or what the detector is doing, fixed to the bottom of the screen. It opens upward
+// to show the rest.
+function ResultBar({ state, onRetry }: { state: TryState; onRetry: () => void }) {
+  const { server, selected, result, failed } = state;
+  const [open, setOpen] = useState(false);
+  const barRef = useRef<HTMLElement>(null), toggleRef = useRef<HTMLButtonElement>(null), detailsId = useId();
+  const status = statusOf(state), waking = server === "waking", problem = server === "unreachable" || failed;
+  const flagged = !status && result?.score.alert === true;
+  const hasDetails = waking || result !== null, shown = open && hasDetails;
+  // The page leaves this much room at its end, and the demo's note sits above it: see globals.css.
+  useEffect(() => {
+    const root = document.documentElement, bar = barRef.current!;
+    const observer = new ResizeObserver(() => root.style.setProperty("--result-bar", `${bar.offsetHeight}px`));
+    observer.observe(bar);
+    return () => { observer.disconnect(); root.style.removeProperty("--result-bar"); };
+  }, []);
+
+  return <section ref={barRef} className="result-bar" aria-labelledby="result-title" onKeyDown={(event) => { if (event.key === "Escape" && shown) { setOpen(false); toggleRef.current?.focus(); } }}>
+    <h2 id="result-title" className="sr-only">Result</h2>
+    <div className="result-head">
+      <p role="status" className={`result-headline${problem || flagged ? " danger-text" : ""}${status ? " is-message" : ""}`}>
+        {/* A flag as well as the color, so the two results differ without it. */}
+        {flagged && <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 14.5v-13M3.5 2.5h9l-2.2 3 2.2 3h-9z" /></svg>}
+        {waking ? "Waking up the detector… This can take about a minute." : status || (result && outcomeOf(result.score).headline)}
+      </p>
+      <div className="actions">
+        {server === "unreachable" && <button type="button" className="secondary" onClick={onRetry}>Try again</button>}
+        {hasDetails && <button ref={toggleRef} type="button" className="secondary result-toggle" aria-expanded={shown} aria-controls={shown ? detailsId : undefined} onClick={() => setOpen(!shown)}>
+          See why<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 7.5 6 4l3.5 3.5" /></svg>
+        </button>}
+      </div>
+    </div>
+    {result && <p className="result-line muted">
+      <span>{!samePurchase(result.purchase, selected) && <strong>Previous purchase: </strong>}{describePurchase(result.purchase)}</span>
+      {!shown && <span>Score <strong>{shownScore(result.score.score)}</strong> · Alert threshold <strong>{shownScore(result.score.threshold)}</strong></span>}
+    </p>}
+    {/* Focusable so the arrow keys can scroll it. */}
+    {shown && <div id={detailsId} className="result-details" role="group" aria-labelledby="result-title" tabIndex={0}>
+      {waking && <p>{status}</p>}
+      {result && <Details score={result.score} />}
+    </div>}
+  </section>;
 }
 
 function Choices<T extends string>({ legend, name, options, value, onChange }: { legend: string; name: string; options: readonly { value: T; label: string }[]; value: T; onChange: (value: T) => void }) {
@@ -60,37 +99,14 @@ export function TryPurchase() {
   useEffect(() => session.start(), [session]);
   // What's in the amount box while it's being typed in. null: the selected amount.
   const [typed, setTyped] = useState<string | null>(null);
-  const resultRef = useRef<HTMLElement>(null);
-  const { server, selected, scoring, result, wait, failed } = state;
-  // Set when the visitor asks for a score, until the page has scrolled to the answer. The first score,
-  // which nobody asked for, never scrolls.
-  const asked = useRef<{ scrollY: number; slept: boolean } | null>(null);
-  const expectResult = () => { asked.current = { scrollY: window.scrollY, slept: false }; };
-  // Waking can take a minute. Someone who has moved on by then isn't pulled back.
-  useEffect(() => {
-    if (server !== "waking") return;
-    const movedOn = () => { asked.current = null; }, events = ["wheel", "touchmove", "pointerdown", "keydown"];
-    for (const name of events) window.addEventListener(name, movedOn, { capture: true, passive: true });
-    return () => { for (const name of events) window.removeEventListener(name, movedOn, { capture: true }); };
-  }, [server]);
-  useEffect(() => {
-    if (!asked.current) return;
-    if (server === "waking") asked.current.slept = true;
-    if (server === "waking" || scoring) return;
-    const { scrollY, slept } = asked.current;
-    asked.current = null;
-    // Beside the form, the result is already in view.
-    if (window.matchMedia(SIDE_BY_SIDE).matches || (slept && Math.abs(window.scrollY - scrollY) > 10)) return;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    resultRef.current?.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
-  }, [state, server, scoring]);
-  const complete = isComplete(selected), status = statusOf(state), problem = server === "unreachable" || failed;
+  const { server, selected, scoring, wait } = state;
+  const complete = isComplete(selected);
 
-  return <div className="try-page">
+  return <div className="narrow try-page">
     <h1 className="page-title">Try a purchase</h1>
     <p className="muted subtitle">Make up a purchase, and the real fraud detection model scores it live.</p>
 
-    <section className="narrow group" aria-labelledby="shopper-title">
+    <section className="group" aria-labelledby="shopper-title">
       <h2 id="shopper-title">The shopper</h2>
       <p>A made-up person, separate from the cards in the rest of this demo. In the last six months they spent about $1,100 a month on one card, across about 28 purchases a month:</p>
       <ul>
@@ -101,56 +117,47 @@ export function TryPurchase() {
       </ul>
     </section>
 
-    <div className="try-grid">
-      <div>
-        <section className="group" aria-labelledby="examples-title">
-          <h2 id="examples-title">Tap an example</h2>
-          <div className="examples">{EXAMPLES.map(({ label, note, purchase }) =>
-            <button key={note} type="button" className="secondary" aria-pressed={samePurchase(purchase, selected)} onClick={() => { setTyped(null); expectResult(); session.pickExample(purchase); }}>
-              <strong>{label}</strong><span>{note}</span>
-            </button>)}
-          </div>
-        </section>
-
-        <form className="group try-form" aria-labelledby="form-title" onSubmit={(event) => {
-          event.preventDefault(); expectResult(); session.scoreSelected();
-        }}>
-          <h2 id="form-title">Or make up your own</h2>
-          <div className="field amount-field">
-            <label htmlFor="amount">Amount, in whole dollars</label>
-            <span className="amount-box"><span aria-hidden="true">$</span><input id="amount" type="text" inputMode="numeric" autoComplete="off" value={typed ?? String(selected.amount ?? "")}
-              aria-invalid={!complete} aria-describedby={complete ? undefined : "amount-problem"} onBlur={() => { if (complete) setTyped(null); }}
-              onChange={(event) => {
-                const read = readAmount(event.target.value);
-                if (read) { setTyped(event.target.value); session.change(read); }
-              }} /></span>
-          </div>
-          <div className="payment-slider">
-            <input type="range" min={MIN_AMOUNT} max={MAX_AMOUNT} step={1} value={selected.amount ?? MIN_AMOUNT} aria-label="Amount" aria-valuetext={`$${selected.amount ?? MIN_AMOUNT}`}
-              style={{ "--filled": percent(((selected.amount ?? MIN_AMOUNT) - MIN_AMOUNT) / (MAX_AMOUNT - MIN_AMOUNT)) } as CSSProperties}
-              onChange={(event) => { setTyped(null); session.change({ amount: Number(event.target.value) }); }} />
-            <div className="slider-ends muted"><span>$1</span><span>$1,000</span></div>
-          </div>
-          {!complete && <p id="amount-problem" className="danger-text" role="alert">Enter a whole number of dollars from $1 to $1,000.</p>}
-          <Choices legend="Category" name="category" value={selected.category} options={CATEGORIES.map((value) => ({ value, label: capitalized(value) }))} onChange={(category) => session.change({ category })} />
-          <Choices legend="Where" name="channel" value={selected.channel} options={CHANNELS.map((value) => ({ value, label: capitalized(value) }))} onChange={(channel) => session.change({ channel })} />
-          <Choices legend="Has the shopper used this merchant before?" name="used-before" value={selected.usedBefore ? "yes" : "no"} options={[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }]}
-            onChange={(value) => session.change({ usedBefore: value === "yes" })} />
-          <button className="primary large" disabled={server !== "ready" || scoring || wait > 0 || !complete}>
-            {server === "waking" ? "Waking up…" : scoring ? "Scoring…" : wait ? `Score again in ${wait}s` : "Score this purchase"}
-          </button>
-        </form>
+    <section className="group" aria-labelledby="examples-title">
+      <h2 id="examples-title">Tap an example</h2>
+      <div className="examples">{EXAMPLES.map(({ label, note, purchase }) =>
+        <button key={note} type="button" className="secondary" aria-pressed={samePurchase(purchase, selected)} onClick={() => { setTyped(null); session.pickExample(purchase); }}>
+          <strong>{label}</strong><span>{note}</span>
+        </button>)}
       </div>
+    </section>
 
-      <section ref={resultRef} className="group try-result" aria-labelledby="result-title">
-        <h2 id="result-title">Result</h2>
-        <p role="status" className={status ? `notice${problem ? " error" : ""}` : "sr-only"}>{status || (result ? `${outcomeOf(result.score).headline}.` : "")}</p>
-        {server === "unreachable" && <button type="button" className="secondary" onClick={session.retry}>Try again</button>}
-        {result && <Result {...result} earlier={!samePurchase(result.purchase, selected)} />}
-      </section>
-    </div>
+    <form className="group try-form" aria-labelledby="form-title" onSubmit={(event) => {
+      event.preventDefault(); session.scoreSelected();
+    }}>
+      <h2 id="form-title">Or make up your own</h2>
+      <div className="field amount-field">
+        <label htmlFor="amount">Amount, in whole dollars</label>
+        <span className="amount-box"><span aria-hidden="true">$</span><input id="amount" type="text" inputMode="numeric" autoComplete="off" value={typed ?? String(selected.amount ?? "")}
+          aria-invalid={!complete} aria-describedby={complete ? undefined : "amount-problem"} onBlur={() => { if (complete) setTyped(null); }}
+          onChange={(event) => {
+            const read = readAmount(event.target.value);
+            if (read) { setTyped(event.target.value); session.change(read); }
+          }} /></span>
+      </div>
+      <div className="payment-slider">
+        <input type="range" min={MIN_AMOUNT} max={MAX_AMOUNT} step={1} value={selected.amount ?? MIN_AMOUNT} aria-label="Amount" aria-valuetext={`$${selected.amount ?? MIN_AMOUNT}`}
+          style={{ "--filled": percent(((selected.amount ?? MIN_AMOUNT) - MIN_AMOUNT) / (MAX_AMOUNT - MIN_AMOUNT)) } as CSSProperties}
+          onChange={(event) => { setTyped(null); session.change({ amount: Number(event.target.value) }); }} />
+        <div className="slider-ends muted"><span>$1</span><span>$1,000</span></div>
+      </div>
+      {!complete && <p id="amount-problem" className="danger-text" role="alert">Enter a whole number of dollars from $1 to $1,000.</p>}
+      <Choices legend="Category" name="category" value={selected.category} options={CATEGORIES.map((value) => ({ value, label: capitalized(value) }))} onChange={(category) => session.change({ category })} />
+      <Choices legend="Where" name="channel" value={selected.channel} options={CHANNELS.map((value) => ({ value, label: capitalized(value) }))} onChange={(channel) => session.change({ channel })} />
+      <Choices legend="Has the shopper used this merchant before?" name="used-before" value={selected.usedBefore ? "yes" : "no"} options={[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }]}
+        onChange={(value) => session.change({ usedBefore: value === "yes" })} />
+      <button className="primary large" disabled={server !== "ready" || scoring || wait > 0 || !complete}>
+        {server === "waking" ? "Waking up…" : scoring ? "Scoring…" : wait ? `Score again in ${wait}s` : "Score this purchase"}
+      </button>
+    </form>
 
-    <div className="prose narrow">
+    <ResultBar state={state} onRetry={session.retry} />
+
+    <div className="prose">
       <h2>Why some results look odd</h2>
       <p>At a new store, $400 of groceries is flagged but $1,000 isn’t. That’s the model’s real answer, not a bug in this page. It learned from <strong>simulated</strong> fraud, which falls in certain amount ranges for each kind of purchase. An amount outside those ranges can score low, however unusual it is for this shopper.</p>
       <ul>
