@@ -572,6 +572,10 @@ ul.detector-results { display: grid; gap: 0.75rem; margin: 1rem 0; padding: 0; l
   .demo-note { bottom: 1.5rem; left: calc(var(--sidebar) + var(--gutter)); }
 }
 
+/* The demo's way in to Try a purchase, at the top of its Home page. */
+.try-card { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 2rem; padding: 1rem var(--inset); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); text-decoration: none; transition: background 0.2s; }
+.try-card:hover { background: var(--surface-hover); }
+
 /* The demo's Try a purchase page. */
 .demo-extra > .primary { margin-top: 0.9rem; }
 .try-page { margin-inline: auto; }
@@ -581,6 +585,7 @@ ul.detector-results { display: grid; gap: 0.75rem; margin: 1rem 0; padding: 0; l
 .examples { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
 .examples button { flex-direction: column; align-items: flex-start; gap: 0.1rem; height: auto; padding: 0.75rem 0.9rem; border-radius: var(--radius-sm); text-align: left; white-space: normal; }
 .examples button span { font-size: 0.87rem; font-weight: 400; }
+.examples button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .examples button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
 .score-bar { margin: 1.1rem 0; }
 .score-track { position: relative; height: 0.6rem; border-radius: 999px; background: var(--fill-hover); }
@@ -614,6 +619,7 @@ ul.detector-results { display: grid; gap: 0.75rem; margin: 1rem 0; padding: 0; l
 .result-headline { min-width: 0; font: 700 1.15rem/1.25 var(--display); letter-spacing: -0.02em; }
 .result-headline.is-message { font: 500 0.94rem/1.4 var(--font); letter-spacing: inherit; }
 .result-headline svg { width: 1em; height: 1em; margin-right: 0.45rem; vertical-align: -0.1em; fill: currentColor; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.result-note { margin-top: 0.25rem; font-size: 0.87rem; }
 .result-toggle svg { width: 0.75rem; height: 0.75rem; margin-left: 0.4rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s; }
 .result-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 .result-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; margin: 0.3rem var(--bar-inset) 0; font-size: 0.87rem; font-variant-numeric: tabular-nums; }
@@ -633,7 +639,7 @@ html:has(.result-bar) { scroll-padding-bottom: calc(var(--result-bar, 6rem) + 5r
   .result-headline { font-size: 1rem; }
   .result-headline.is-message { font-size: 0.87rem; }
   .result-head .secondary { padding-inline: 0.7rem; font-size: 0.87rem; }
-  .result-line { font-size: 0.8rem; }
+  .result-line, .result-note { font-size: 0.8rem; }
 }
 @media (min-width: 900px) {
   .signed-in:has(.result-bar) { --tab-bar: 0px; }

@@ -137,7 +137,7 @@ A number from 0 to 1 that Snowball's fraud detector gives a card purchase, judge
 _Avoid_: Risk score, fraud probability, fraud rating
 
 **Alert**:
-A card purchase whose fraud score is at or above the fraud detector's threshold. An alert says the purchase was flagged for review, never that it is fraud.
+A card purchase the fraud detector flagged: its fraud score is at or above the threshold, or the large purchase rule raised it. An alert says the purchase was flagged for review, never that it is fraud.
 A person sees each alert once, even when a pending charge posts later, and only for recent purchases.
 _Avoid_: Fraud, detection, hit, fraudulent purchase
 
@@ -154,12 +154,20 @@ A person's signed-in state with Snowball, from sign-in until sign-out or expiry.
 _Avoid_: Using it for saved account data
 
 **Demo**:
-The public copy of Snowball's screens over made-up banks, cards, and purchases, open to anyone without signing in. What a visitor changes stays in their browser; only a purchase they make up to be scored is sent, to the fraud detector.
+The public copy of Snowball's screens over made-up banks, cards, and purchases, open to anyone without signing in. What a visitor changes stays in their browser; only a purchase they pick or make up on Try a purchase is sent, to the fraud detector.
 _Avoid_: Sandbox (that is Plaid's), trial, guest mode; example alerts are a separate thing for developers
 
 **Demo shopper**:
 The invented person whose earlier purchases the fraud detector compares a visitor's made-up purchase with. Not the person whose cards the demo shows.
 _Avoid_: Test user, sample user, demo user
+
+**Saved result**:
+The fraud detector's own answer about one of the demo's example purchases, kept from an earlier run and shown, labeled as saved, while the live detector is asleep.
+_Avoid_: Cached score, sample result, fake result
+
+**Large purchase rule**:
+The fraud detector's rule that flags a purchase far larger than any the person made before, at a merchant they have never paid, when its score alone wouldn't.
+_Avoid_: Amount limit, outlier rule
 
 **Demo day**:
 The one day on which the demo always takes place: the day the fraud detector's saved results were made, because their text names a date.

@@ -1,6 +1,6 @@
 // Runs the public demo's made-up purchases through a fraud detector on this computer and saves what
-// it answers in src/demo/saved-alerts.json, which is all the demo ever shows. The demo itself never
-// calls the detector. It never reads your account, your banks, or the database.
+// it answers in src/demo/saved-alerts.json, which the demo's Alerts and How this works pages show. This
+// script never reads your account, your banks, or the database.
 //
 //   node --env-file=.env.local scripts/save-demo-alerts.mjs [--score-only] [YYYY-MM-DD]
 //

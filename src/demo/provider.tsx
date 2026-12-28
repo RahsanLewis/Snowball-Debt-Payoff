@@ -9,6 +9,7 @@ import { ConnectionsContext, StatusLine, type Connections, type Message } from "
 import { demoAccounts, type DemoAccounts } from "@/demo/accounts";
 import { clearDemoChanges, createDemo } from "@/demo/demo";
 import { DEMO_DAY } from "@/demo/results";
+import { wakeDetector } from "@/demo/wake-detector";
 import type { AlertChange } from "@/lib/types";
 
 const browserStorage = () => { try { return window.localStorage; } catch { return null; } };
@@ -18,7 +19,7 @@ const CONNECT_NOTE = "This is where you’d connect a real bank. In the real app
 const REFRESH_NOTE = "In the real app, this reads your latest balances from your banks through Plaid and checks new purchases for anything unusual. The demo’s data never changes on its own.";
 
 // Everything around the demo's pages: the made-up data, the navigation, and the banner. It takes the
-// place of ConnectionsProvider, and nothing in it makes a request.
+// place of ConnectionsProvider. The only request it makes wakes the fraud detector's public demo.
 export function DemoShell({ children }: { children: ReactNode }) {
   const [accounts, setAccounts] = useState<DemoAccounts | null>(null);
   const [resets, setResets] = useState(0);
@@ -30,6 +31,8 @@ export function DemoShell({ children }: { children: ReactNode }) {
   const [error, setError] = useState("");
   const pathname = usePathname();
   useEffect(() => { demoAccounts(DEMO_DAY).then(setAccounts, () => setError("The demo couldn’t load. Reload this page to try again.")); }, []);
+  // Only on the first page opened: moving between the demo's pages keeps this mounted.
+  useEffect(() => wakeDetector(), []);
   // A note is about the page it was opened on.
   useEffect(() => { setNote(""); }, [pathname]);
 

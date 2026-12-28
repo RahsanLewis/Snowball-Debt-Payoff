@@ -9,8 +9,8 @@ import type { StatementSummary } from "@/lib/types";
 
 // Where the screens get everything that differs between the real app and the public demo, besides
 // connections and alerts (connections-context.tsx). The real one is site-source.ts, which calls the
-// API; the demo's is in src/demo, which calculates in the browser and calls nothing. (The demo's Try
-// a purchase page does call the fraud detector, but not through here.)
+// API; the demo's is in src/demo, which calculates in the browser and calls nothing. (The demo
+// does call the fraud detector's public demo, but not through here.)
 export type AppSource = {
   // The current time. The demo's never moves.
   now: () => Date;

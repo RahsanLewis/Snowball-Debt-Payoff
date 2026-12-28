@@ -2,10 +2,12 @@
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { AppLink } from "@/components/app-source";
+import { dueDate } from "@/lib/format";
 import {
   capitalized, CATEGORIES, CHANNELS, describePurchase, EXAMPLES, isComplete, MAX_AMOUNT, MIN_AMOUNT, outcomeOf, readAmount, samePurchase, shownScore,
   type Purchase, type PurchaseScore,
 } from "@/demo/purchase-result";
+import { SAVED_DAY } from "@/demo/saved-examples";
 import { createTrySession, type TryState } from "@/demo/try-session";
 
 const percent = (share: number) => `${share * 100}%`;
@@ -26,7 +28,7 @@ function Details({ score }: { score: PurchaseScore }) {
     <p>{detail}</p>
     <ScoreBar score={score.score} threshold={score.threshold} />
     {score.reasons.length ? <><h3>{reasonsTitle}</h3><ul>{score.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></>
-      : <p className="muted">The detector gives reasons only when a score reaches the threshold.</p>}
+      : <p className="muted">The detector gives reasons only for a flagged purchase, or one the habit rule stopped.</p>}
   </>;
 }
 
@@ -47,7 +49,9 @@ function ResultBar({ state, onRetry }: { state: TryState; onRetry: () => void })
   const [open, setOpen] = useState(false);
   const barRef = useRef<HTMLElement>(null), toggleRef = useRef<HTMLButtonElement>(null), detailsId = useId();
   const status = statusOf(state), waking = server === "waking", problem = server === "unreachable" || failed;
-  const flagged = !status && result?.score.alert === true;
+  const message = waking ? "Waking up the detector… This can take about a minute." : status;
+  // A saved answer stays up while the detector wakes, with the message under it. A live one gives way to it.
+  const showing = result && (!status || result.saved) ? result : null, flagged = showing?.score.alert === true;
   const hasDetails = waking || result !== null, shown = open && hasDetails;
   // The page leaves this much room at its end, and the demo's note sits above it: see globals.css.
   useEffect(() => {
@@ -60,11 +64,14 @@ function ResultBar({ state, onRetry }: { state: TryState; onRetry: () => void })
   return <section ref={barRef} className="result-bar" aria-labelledby="result-title" onKeyDown={(event) => { if (event.key === "Escape" && shown) { setOpen(false); toggleRef.current?.focus(); } }}>
     <h2 id="result-title" className="sr-only">Result</h2>
     <div className="result-head">
-      <p role="status" className={`result-headline${problem || flagged ? " danger-text" : ""}${status ? " is-message" : ""}`}>
-        {/* A flag as well as the color, so the two results differ without it. */}
-        {flagged && <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 14.5v-13M3.5 2.5h9l-2.2 3 2.2 3h-9z" /></svg>}
-        {waking ? "Waking up the detector… This can take about a minute." : status || (result && outcomeOf(result.score).headline)}
-      </p>
+      <div role="status">
+        <p className={`result-headline${flagged || (problem && !showing) ? " danger-text" : ""}${showing ? "" : " is-message"}`}>
+          {/* A flag as well as the color, so the two results differ without it. */}
+          {flagged && <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 14.5v-13M3.5 2.5h9l-2.2 3 2.2 3h-9z" /></svg>}
+          {showing ? outcomeOf(showing.score).headline : message}
+        </p>
+        {showing?.saved && <p className="result-note"><strong>Saved result</strong> from {dueDate(SAVED_DAY)}. <span className={problem ? "danger-text" : undefined}>{message}</span></p>}
+      </div>
       <div className="actions">
         {server === "unreachable" && <button type="button" className="secondary" onClick={onRetry}>Try again</button>}
         {hasDetails && <button ref={toggleRef} type="button" className="secondary result-toggle" aria-expanded={shown} aria-controls={shown ? detailsId : undefined} onClick={() => setOpen(!shown)}>
@@ -159,17 +166,19 @@ export function TryPurchase() {
 
     <div className="prose">
       <h2>Why some results look odd</h2>
-      <p>At a new store, $400 of groceries is flagged but $1,000 isn’t. That’s the model’s real answer, not a bug in this page. It learned from <strong>simulated</strong> fraud, which falls in certain amount ranges for each kind of purchase. An amount outside those ranges can score low, however unusual it is for this shopper.</p>
+      <p>At a new store, $400 of groceries scores 0.99 but $1,000 scores only 0.06. That’s the model’s real answer, not a bug in this page. It learned from <strong>simulated</strong> fraud, which falls in certain amount ranges for each kind of purchase. An amount outside those ranges can score low, however unusual it is for this shopper.</p>
       <ul>
-        <li>Small gas station charges score high for the same reason, even at the usual station. The habit rule is there to stop those alerts.</li>
-        <li>Having used a merchant before barely changes the score itself. It matters mostly through the habit rule.</li>
+        <li>The <strong>large purchase rule</strong> is there for that gap. Whatever the score, it flags a purchase of $500 or more that’s at least twice the shopper’s largest earlier one, at a merchant they’ve never paid. That’s why the $1,000 restaurant bill is flagged with a score near 0. This shopper’s largest purchase was $210, so $500 or more at any new merchant is flagged.</li>
+        <li>Small gas station charges score high for the same reason, even at the usual station. The <strong>habit rule</strong> is there to stop those alerts.</li>
+        <li>Having used a merchant before barely changes the score itself. It matters mostly through those two rules.</li>
       </ul>
 
       <h2>What this page sends</h2>
-      <p>This is the only page in the demo that sends anything outside this site. It calls one address, the fraud detector’s public demo server:</p>
+      <p>The demo calls only one address outside this site, the fraud detector’s public demo server, and this is the only page that sends it a purchase:</p>
       <ul>
-        <li><strong>When the page opens:</strong> a request that wakes the server up. It includes nothing you picked.</li>
+        <li><strong>When you open the demo, on any page:</strong> a request that wakes the server up. It includes nothing you picked. This page repeats it until the server is awake.</li>
         <li><strong>When a purchase is scored,</strong> including the first one, which is scored on its own: its amount, category, online or in store, and whether the merchant was used before. Nothing else about you or this demo.</li>
+        <li><strong>When a saved result is shown:</strong> nothing. Saved results come with this page. The example you picked is then scored live once the server is awake.</li>
       </ul>
       <p>The detector doesn’t save or log what you send. Like any website, its server sees your internet address; the detector keeps it in memory for up to a minute, only to limit how many purchases are scored. No AI writes these results: the reasons are facts worked out by code.</p>
       <p><AppLink href="/how-it-works">How this works</AppLink> · <AppLink href="/alerts">Back to Alerts</AppLink></p>

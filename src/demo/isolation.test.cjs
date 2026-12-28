@@ -34,10 +34,11 @@ function reach(entries) {
   }
   return { files: [...files].map((file) => path.relative(src, file)), packages: [...packages] };
 }
-// The Try a purchase page is the one page that may call something outside the site. Every other page
-// is followed without it, and it is followed by itself.
+// Every demo page may wake the fraud detector's public demo, through WAKE, and only the Try a purchase
+// page may send it anything, through CLIENT. Every other page is followed without that page, and it is
+// followed by itself.
 const TRY_PAGE = path.join(src, "app/(demo)/demo/alerts/try-a-purchase/page.tsx");
-const CLIENT = "demo/detector-client.ts", DETECTOR = "https://snowball-fraud-demo.onrender.com";
+const WAKE = "demo/wake-detector.ts", CLIENT = "demo/detector-client.ts", DETECTOR = "https://snowball-fraud-demo.onrender.com";
 const around = [path.join(src, "app/layout.tsx"), path.join(src, "app/not-found.tsx"), path.join(src, "app/(demo)/layout.tsx")];
 const demo = reach([...around, ...filesUnder(path.join(src, "app/(demo)")).filter((file) => file !== TRY_PAGE)]);
 const tryPage = reach([...around, TRY_PAGE]);
@@ -61,20 +62,42 @@ test("no code the demo reaches can make a request, run on the server for it, or 
   for (const file of new Set([...demo.files, ...tryPage.files].filter((name) => /\.tsx?$/.test(name)))) {
     const code = codeOf(file);
     for (const forbidden of [/\bfetch\s*\(/, /XMLHttpRequest/, /sendBeacon/, /WebSocket/, /EventSource/, /\/api\//, /["']use server["']/, /process\.env/, /document\.cookie/, /sessionStorage/]) {
-      // The one exception. Every other rule still holds for this file, and the next test pins it down.
-      if (file === CLIENT && forbidden.source === /\bfetch\s*\(/.source) continue;
+      // The two exceptions. Every other rule still holds for these files, and the next tests pin them down.
+      if ((file === WAKE || file === CLIENT) && forbidden.source === /\bfetch\s*\(/.source) continue;
       assert.doesNotMatch(code, forbidden, `${file} has ${forbidden}`);
     }
   }
 });
 
-test("only the Try a purchase page can reach the detector's public demo, and that is the only address it can call", () => {
+const CALLS = /\bfetch\s*\([^,]*/g, ADDRESSES = /(?:https?|wss?):\/\/[^\s"'`]*/g;
+
+test("only the Try a purchase page can send the detector's public demo anything, and that is the only address it can call", () => {
   assert.ok(tryPage.files.includes(CLIENT));
-  for (const file of [CLIENT, "demo/try-session.ts", "demo/try-purchase.tsx"]) assert.ok(!demo.files.includes(file), `another page reaches ${file}`);
-  for (const file of demo.files.filter((name) => /\.tsx?$/.test(name))) assert.doesNotMatch(codeOf(file), /onrender\.com/, file);
-  const own = tryPage.files.filter((file) => !demo.files.includes(file));
-  assert.deepEqual(own.flatMap((file) => codeOf(file).match(/(?:https?|wss?):\/\/[^\s"'`]*/g) ?? []), [DETECTOR]);
-  assert.deepEqual(codeOf(CLIENT).match(/\bfetch\s*\([^,]*/g), ["fetch(DETECTOR_URL + path"]);
+  for (const file of [CLIENT, "demo/try-session.ts", "demo/try-purchase.tsx", "demo/saved-examples.ts"]) assert.ok(!demo.files.includes(file), `another page reaches ${file}`);
+  const own = tryPage.files.filter((file) => /\.tsx?$/.test(file) && !demo.files.includes(file));
+  assert.deepEqual(own.flatMap((file) => codeOf(file).match(ADDRESSES) ?? []), []);
+  assert.deepEqual(codeOf(CLIENT).match(CALLS), ["fetch(DETECTOR_URL + path"]);
+});
+
+test("every other demo page can only wake it: one fixed request that takes nothing from the page", () => {
+  assert.ok(demo.files.includes(WAKE));
+  for (const file of demo.files.filter((name) => /\.tsx?$/.test(name) && name !== WAKE)) assert.doesNotMatch(codeOf(file), /onrender\.com|DETECTOR_URL/, file);
+  const wake = codeOf(WAKE);
+  assert.deepEqual(wake.match(ADDRESSES), [DETECTOR]);
+  assert.deepEqual(wake.match(CALLS), ["fetch(`${DETECTOR_URL}/health`"]);
+  assert.deepEqual(importsOf(wake), []);
+  assert.deepEqual(wake.match(/function\s+\w+\([^)]*\)/g), ["function alreadyWaking()", "function wakeDetector()"], "neither takes anything");
+  assert.doesNotMatch(wake, /method|body|headers|location|navigator|Storage/);
+});
+
+test("the real app reaches the wake-up only from its landing page, and draws it only without sign-in", () => {
+  const LANDING = path.join(src, "app/(site)/page.tsx"), pages = filesUnder(path.join(src, "app/(site)"));
+  const demoFiles = (entries) => reach(entries).files.filter((file) => file.startsWith("demo/")).sort();
+  assert.deepEqual(demoFiles(pages.filter((file) => file !== LANDING)), []);
+  assert.deepEqual(demoFiles([LANDING]), [WAKE, "demo/wake-on-open.tsx"]);
+  const code = withoutComments(read(LANDING));
+  assert.equal(code.match(/<WakeOnOpen/g).length, 1);
+  assert.match(code, /const accounts = accountsAvailable\(\);[^]*\{!accounts && <WakeOnOpen \/>\}/);
 });
 
 test("the demo draws the real app's screens rather than copies", () => {
