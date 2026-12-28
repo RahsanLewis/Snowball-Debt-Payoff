@@ -45,10 +45,8 @@ const toDay = (date: string) => Date.parse(`${date}T00:00:00Z`) / DAY_MS;
 const toDate = (day: number) => new Date(day * DAY_MS).toISOString().slice(0, 10);
 const daysIn = (year: number, month: number) => new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
 
-// The two purchases the demo explains: a large one at a store never used before, the day before the
-// demo day, and an ordinary grocery run the day before that.
+// The purchase the detector flagged: a large one at a store never used before, the day before the demo day.
 export const FLAGGED_ID = "demo-everyday-large-online";
-export const ORDINARY_ID = "demo-everyday-usual-groceries";
 
 type Shop = { merchant: string; primary: string; detailed: string; channel: "in store" | "online" };
 const GROCER: Shop = { merchant: "Pretend Grocer", primary: "FOOD_AND_DRINK", detailed: "FOOD_AND_DRINK_GROCERIES", channel: "in store" };
@@ -73,9 +71,9 @@ function steady(day: number, salt: number): number {
 type Purchase = { id: string; shop: Shop; cents: number };
 function purchasesOn(day: number, demoDay: number): Purchase[] {
   if (day === demoDay - 1) return [{ id: FLAGGED_ID, shop: ELECTRONICS, cents: 115_000 }];
-  if (day === demoDay - 2) return [{ id: ORDINARY_ID, shop: GROCER, cents: 6_842 }];
+  if (day === demoDay - 2) return [{ id: "demo-everyday-usual-groceries", shop: GROCER, cents: 6_842 }];
   return HABITS.flatMap(({ shop, every, on, from, to }, index) => {
-    // The last week's groceries are the ordinary purchase above.
+    // The last week's groceries are the purchase above.
     if (day % every !== on || (shop === GROCER && day > demoDay - 7)) return [];
     return [{ id: `demo-everyday-${toDate(day)}-${index}`, shop, cents: Math.round(from + steady(day, index + 1) * (to - from)) }];
   });

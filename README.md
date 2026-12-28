@@ -22,7 +22,7 @@ The demo is hosted on Vercel. The real app, with bank connections, runs only loc
 - Or pick the month you want to be debt-free, and the slider moves to the payment it takes. See a good value payment marked on the slider, the savings compared with the lowest payment, the total paid, and the first month's split, then save the plan that fits.
 - See your **pace** against the saved plan: at each month's end Snowball compares the total owed with what the plan had for that month when it was saved, and says whether you're behind, on pace (within 5% of one monthly payment), or ahead, on the Cards home page and in detail on the Plan page. Behind shows the later month you're heading for and a **catch-up payment** to review and save; ahead shows the earlier month and roughly how much less interest; and **milestones** (a card paid off, the debt down by a quarter, half, and three quarters, debt-free) are listed as they're reached. A chart sets the plan as saved against what was really owed.
 - Optionally get **pace emails**: one when you fall behind (once per slip) and one for each milestone, with no amounts, card names, or bank names in them. A scheduled daily check sends them; they're on by default once set up, with a switch on the **Account** page and an unsubscribe link in every email.
-- Where a [fraud detector](#fraud-scoring-and-alerts-optional) is set up, see **alerts**: recent purchases flagged for review, each with a plain-English explanation, at the top of the Cards home page. Answer **I recognize this** or **I don't recognize this**; the second says to call the number on the card, since Snowball can't dispute a charge. The **Alerts** page, linked from Account, lists them all and lets an answer be changed. A flag never means confirmed fraud.
+- Where a [fraud detector](#fraud-scoring-and-alerts-optional) is set up, see **alerts**: recent purchases flagged for review, each with a plain-English explanation, on the **Alerts** page. A small notice on the Cards home page and a count on the Alerts tab show how many still need you. Answer **I recognize this** or **I don't recognize this**; the second says to call the number on the card, since Snowball can't dispute a charge. The page keeps every alert and lets an answer be changed. A flag never means confirmed fraud.
 - Find calculation assumptions, data notes, and session limitations on the **About** page and in small (i) and * info pop-ups instead of on the main screens.
 - Signed-out visitors get a landing page: what Snowball does, a preview of the home page drawn with sample numbers (labelled as an example), a link to the demo, how it works in three steps, and how it handles bank data. On wide screens the sign-in, sign-up, and password pages show the form beside a brand panel.
 - Try the public **demo** at `/demo` without an account: the real screens and calculations over made-up banks, cards, and purchases, with a payoff plan that has fallen behind and a flagged purchase to answer. On its **Try a purchase** page, make up a purchase and the real fraud model scores it live. See [Public demo](#public-demo).
@@ -180,12 +180,12 @@ All four variables are read only on the server.
 
 - **What works**: the plan slider and saving a plan, pace and the catch-up payment, answering the alert, sorting, and disconnecting a bank. **Connect card** and **Refresh** only explain what they do in the real app. The made-up banks don't share statements.
 - **Changes** stay in that browser's local storage under `snowball.demo.`, apart from the real app's saved choices. **Reset demo** removes them.
-- **The day never moves.** The demo always takes place on the day its fraud results were made, because the detector's text names a date. The banner says which day.
-- **The fraud results on Alerts and How this works are real but saved.** `src/demo/saved-alerts.json` holds what the detector answered about the demo's made-up purchases: one it flagged and an ordinary one it left alone. The purchases were written to show one of each, so they say nothing about accuracy. The detector was trained on simulated data.
+- **The day never moves.** The demo always takes place on the day its fraud alert was made, because the detector's text names a date. The banner says which day.
+- **The fraud alert is real but saved.** `src/demo/saved-alerts.json` holds what the detector answered about the one made-up purchase it flagged, and its explanation; How this works says so. That purchase was written to be flagged, so it says nothing about accuracy. The detector was trained on simulated data.
 
 #### Try a purchase
 
-`/demo/alerts/try-a-purchase` lets a visitor make up a purchase (or tap an example) and shows the real model's score against its alert threshold, whether it was flagged, and the reasons. A card on the demo's Home page, the banner, Alerts, and How this works link to it. The purchase is compared with a made-up shopper's history that lives in the [detector's repository](https://github.com/RahsanLewis/Snowball-Fraud-Detector) (`demo_api.py` and `demo_shopper.py`); if that history changes, update the shopper's description in `src/demo/try-purchase.tsx`.
+`/demo/alerts/try-a-purchase` lets a visitor make up a purchase (or tap an example) and shows the real model's score against its alert threshold, whether it was flagged, and the reasons. The **Try the fraud detector** button in the demo's banner opens it, and How this works links to it. The purchase is compared with a made-up shopper's history that lives in the [detector's repository](https://github.com/RahsanLewis/Snowball-Fraud-Detector) (`demo_api.py` and `demo_shopper.py`); if that history changes, update the shopper's description in `src/demo/try-purchase.tsx`.
 
 - **What it sends**: the amount, category, online or in store, and whether the merchant was used before, from the browser straight to `https://snowball-fraud-demo.onrender.com`. The detector doesn't log or save it. The address isn't secret and is in `src/demo/wake-detector.ts`, so the hosted demo still needs no environment variables.
 - **Waking up**: the server is on a free plan and sleeps when idle. Opening any demo page calls `/health` once to wake it early, and so does the landing page where sign-in isn't set up; the real app never does. That call says nothing about the visitor's choices, and a failure is ignored. Try a purchase itself calls `/health` until it answers, for up to 2 minutes, then scores the selected purchase. If it can't be reached, only this page is affected.
@@ -332,7 +332,7 @@ snowball/
 │   │   │   │   ├── forgot-password/page.tsx
 │   │   │   │   └── reset-password/page.tsx # Choose a new password (needs a session)
 │   │   │   ├── about/page.tsx           # Assumptions, pace, data, flagged purchases, bank connections, and account notes
-│   │   │   ├── account/page.tsx         # Email, sign-in method, pace emails switch, change password, Alerts, About, sign out
+│   │   │   ├── account/page.tsx         # Email, sign-in method, pace emails switch, change password, About, sign out
 │   │   │   ├── alerts/page.tsx          # Every alert and its answer
 │   │   │   ├── cards/
 │   │   │   │   ├── page.tsx             # Redirects older /cards links home
@@ -359,8 +359,8 @@ snowball/
 │   │   ├── charts.tsx                   # Balance history, payoff projection, and pace charts, credit use bar
 │   │   ├── connections-context.tsx      # The connections and alerts every screen reads, and the status line
 │   │   ├── connections-provider.tsx     # Loads and changes connections and alerts, Plaid Link (and OAuth resume)
-│   │   ├── dashboard.tsx                # Cards home page: open alerts, total and its history, next payment, plan summary, cards
-│   │   ├── fraud-alerts.tsx             # Alert cards, the home page's open alerts, and the full list
+│   │   ├── dashboard.tsx                # Cards home page: a notice about open alerts, total and its history, next payment, plan summary, cards
+│   │   ├── fraud-alerts.tsx             # Alert cards, the home page's notice about open alerts, and the full list
 │   │   ├── info-tip.tsx                 # (i) and * info pop-ups
 │   │   ├── landing.tsx                  # Signed-out home: pitch, sample preview, how it works, data handling
 │   │   ├── oauth-return.tsx             # OAuth return status, or an expired-connection message
@@ -370,9 +370,8 @@ snowball/
 │   │   ├── accounts.ts                  # The demo's cards, balance history, and saved plan, worked out by the app's own code
 │   │   ├── demo.ts                      # A visitor's changes, kept in their browser, and the demo's data source
 │   │   ├── provider.tsx                 # The demo's banner, navigation, notes, and reset
-│   │   ├── results.ts                   # Reads the saved detector results
-│   │   ├── saved-alerts.json            # The fraud detector's saved answers; written by a script, never edited
-│   │   ├── detector-results.tsx         # The flagged purchase beside the one left alone
+│   │   ├── results.ts                   # Reads the saved alert
+│   │   ├── saved-alerts.json            # The fraud detector's saved alert; written by a script, never edited
 │   │   ├── try-purchase.tsx             # The Try a purchase page
 │   │   ├── try-session.ts               # Waking the live detector, scoring, and waiting when it's busy
 │   │   ├── detector-client.ts           # Scoring by the live detector; only Try a purchase uses it
@@ -382,7 +381,7 @@ snowball/
 │   │   ├── saved-examples.json          # The detector's saved answers; written by a script, never edited
 │   │   ├── purchase-result.ts           # The purchases a visitor can make up, and results in plain words
 │   │   ├── try-purchase.test.cjs        # Requests, waking, limits, failures, and wording, against a fake detector
-│   │   ├── demo.test.cjs                # Saved results, frozen day, visitor changes, storage, and reset tests
+│   │   ├── demo.test.cjs                # Saved alert, frozen day, visitor changes, storage, and reset tests
 │   │   └── isolation.test.cjs           # Nothing the demo loads can reach the real app's services, and only one page can send the live detector anything
 │   ├── proxy.ts                         # Session refresh and private-page redirects; skips the demo
 │   └── lib/
@@ -431,6 +430,8 @@ snowball/
 │       ├── store.test.cjs               # Account lock, encryption-at-rest, saved access, and migration tests
 │       ├── test-db.cjs                  # Test helper: PGlite with the real migrations
 │       ├── supabase/server.ts           # Server-only Supabase client
+│       ├── open-alerts.ts               # Which alerts still need the person, and what the home page says about them
+│       ├── open-alerts.test.cjs         # Open alert counting and wording tests
 │       ├── summary.ts                   # Total owed, next payment due, credit use, and debt split
 │       ├── summary.test.cjs             # Total owed, next payment, credit use, and debt split tests
 │       └── types.ts

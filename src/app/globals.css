@@ -130,6 +130,9 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .nav-links svg { width: 1.45rem; height: 1.45rem; flex: none; }
 .nav-links a:hover { color: var(--text); }
 .nav-links a[aria-current="page"] { color: var(--link); }
+/* On the bell's corner in the tab bar, and at the end of the row in the sidebar. */
+.nav-links a { position: relative; }
+.nav-badge { position: absolute; top: 0.3rem; left: calc(50% + 0.3rem); min-width: 1.1rem; padding: 0 0.3rem; border-radius: 1rem; background: var(--accent); color: var(--on-accent); font-size: 0.68rem; font-weight: 700; line-height: 1.1rem; text-align: center; font-variant-numeric: tabular-nums; }
 .content { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 /* Room for the tab bar. */
 .signed-in .content { padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px)); }
@@ -154,6 +157,7 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
   .signed-in .nav-links { position: static; display: flex; flex: 1; flex-direction: column; gap: 0.2rem; margin-top: 2rem; padding: 0; border: 0; background: none; }
   .signed-in .nav-links a { flex-direction: row; gap: 0.75rem; padding: 0.6rem 0.65rem; border-radius: var(--radius-sm); font-size: 0.95rem; }
   .signed-in .nav-links svg { width: 1.3rem; height: 1.3rem; }
+  .signed-in .nav-badge { position: static; min-width: 1.35rem; margin-left: auto; font-size: 0.78rem; line-height: 1.35rem; }
   .signed-in .nav-links a:hover { background: var(--fill); }
   .signed-in .nav-links a[aria-current="page"] { background: var(--accent-soft); }
   .signed-in .nav-links .nav-account { margin-top: auto; }
@@ -315,6 +319,11 @@ a.link-text:hover { text-decoration: underline; }
 .empty h1 { margin-bottom: 0.9rem; font: 700 clamp(2.1rem, 7vw, 3rem)/1.08 var(--display); letter-spacing: -0.03em; text-wrap: balance; }
 .empty p { margin-bottom: 1.9rem; font-size: 1.15rem; text-wrap: balance; }
 .empty-inline { display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; }
+
+/* The small card about open alerts at the top of the home page. */
+.home-card { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 2rem; padding: 1rem var(--inset); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); text-decoration: none; transition: background 0.2s; }
+.home-card:hover { background: var(--surface-hover); }
+.home-card > svg { width: 1.45rem; height: 1.45rem; flex: none; color: var(--accent); }
 
 /* Purchases flagged for review. Neutral, not red: a flag isn't a finding of fraud. */
 .alert { padding: 1.1rem 0; border-top: 1px solid var(--line); }
@@ -556,28 +565,34 @@ dialog .actions { justify-content: flex-end; margin-top: 1.5rem; }
 .landing-cta .secondary { background: #fff; color: #0a0a0a; }
 .landing-cta .secondary:hover { background: rgb(255 255 255 / 0.88); }
 
-/* The public demo: its banner, notes about what can't work there, and the detector's saved results. */
+/* The public demo: its banner, and notes about what can't work there. */
 .demo-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.35rem 1.25rem; padding: 0.7rem var(--gutter); border-bottom: 1px solid var(--line); background: var(--accent-soft); font-size: 0.87rem; }
-.demo-banner .actions { gap: 1.1rem; }
+.demo-banner .actions { gap: 0.35rem 1.1rem; }
+.demo-banner .primary { font-size: inherit; }
+.demo-banner .primary[aria-current="page"] { box-shadow: 0 0 0 2px var(--accent-soft), 0 0 0 4px var(--accent); }
+/* Beside the sentence on wide screens, which wraps if it has to. */
+@media (min-width: 900px) {
+  .demo-banner { flex-wrap: nowrap; }
+  .demo-banner p { text-wrap: balance; }
+  .demo-banner .actions { flex: none; }
+}
+/* One row on phones, with the button as tall as a finger needs. The narrowest give it a row of its own. */
+@media (max-width: 560px) {
+  .demo-banner .actions { width: 100%; justify-content: space-between; column-gap: 0.5rem; }
+  .demo-banner .actions > * { font-size: 0.8rem; }
+  .demo-banner .primary { min-height: 2.75rem; padding-inline: 0.65rem; }
+}
+@media (max-width: 374px) {
+  .demo-banner .primary { width: 100%; }
+}
 .demo-note { position: fixed; inset: auto var(--gutter) calc(4.75rem + env(safe-area-inset-bottom, 0px)); z-index: 20; pointer-events: none; }
 .demo-note > div { display: flex; align-items: flex-start; gap: 1rem; max-width: 30rem; margin-inline: auto; padding: 0.9rem 1.1rem; border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-pop); font-size: 0.94rem; pointer-events: auto; }
 .demo-note p { flex: 1; }
-.demo-extra > h2 { margin-bottom: 0.35rem; }
-ul.detector-results { display: grid; gap: 0.75rem; margin: 1rem 0; padding: 0; list-style: none; }
-.detector-results h3 { margin-bottom: 0.35rem; font-size: 1.05rem; }
-@media (min-width: 600px) {
-  ul.detector-results { grid-template-columns: 1fr 1fr; }
-}
 @media (min-width: 900px) {
   .demo-note { bottom: 1.5rem; left: calc(var(--sidebar) + var(--gutter)); }
 }
 
-/* The demo's way in to Try a purchase, at the top of its Home page. */
-.try-card { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 2rem; padding: 1rem var(--inset); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); text-decoration: none; transition: background 0.2s; }
-.try-card:hover { background: var(--surface-hover); }
-
 /* The demo's Try a purchase page. */
-.demo-extra > .primary { margin-top: 0.9rem; }
 .try-page { margin-inline: auto; }
 .try-page .group > h2 { margin-bottom: 0.6rem; font: 700 1.3rem/1.25 var(--display); letter-spacing: -0.02em; }
 .try-page .group > ul { margin: 0.6rem 0 0; padding-left: 1.25rem; }

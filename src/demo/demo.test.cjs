@@ -20,8 +20,8 @@ const hooks = registerHooks({
 });
 const { demoAccounts, demoNow } = require("./accounts.ts");
 const { clearDemoChanges, createDemo, DEMO_STORAGE_KEY } = require("./demo.ts");
-const { demoLedger, FLAGGED_ID, ORDINARY_ID } = require("./ledger.ts");
-const { DEMO_DAY, FLAGGED, FLAGGED_TEXT, LEFT_ALONE } = require("./results.ts");
+const { demoLedger, FLAGGED_ID } = require("./ledger.ts");
+const { DEMO_DAY, FLAGGED, FLAGGED_TEXT } = require("./results.ts");
 const { catchUpPayment, payoffModel, reviewedFigures } = require("../lib/payoff-plan.ts");
 const { paceView } = require("../lib/pace.ts");
 const saved = require("./saved-alerts.json");
@@ -38,7 +38,7 @@ const realItems = (store) => Object.fromEntries(Object.keys(REAL).map((key) => [
 const save = async (demo, monthlyBudgetCents) =>
   demo.source.savePlan({ monthlyBudgetCents, reviewed: reviewedFigures(payoffModel(demo.connections(), demo.source.now()).estimate(monthlyBudgetCents)) });
 
-test("the saved results are the detector's answers about exactly the purchases in the demo, and weren't edited", () => {
+test("the saved alert is the detector's answer about exactly the purchases in the demo, and wasn't edited", () => {
   const { savedSha256, ...rest } = saved;
   assert.equal(savedSha256, sha256(rest), "run scripts/save-demo-alerts.mjs instead of editing saved-alerts.json");
   const sent = demoLedger(saved.day).transactions.map((item) => ({
@@ -50,11 +50,10 @@ test("the saved results are the detector's answers about exactly the purchases i
   assert.equal(saved.explanation.written_by, "llm");
 });
 
-test("one purchase was flagged and an ordinary one was left alone on its score", () => {
+test("only the one unusual purchase was flagged, and the explanation is about it", () => {
   assert.equal(saved.alerts, 1);
   assert.deepEqual([saved.flagged.transaction_id, saved.flagged.alert], [FLAGGED_ID, true]);
-  assert.deepEqual([saved.ordinary.transaction_id, saved.ordinary.alert, saved.ordinary.habit_rule_applied, saved.ordinary.not_enough_history], [ORDINARY_ID, false, false, false]);
-  assert.ok(LEFT_ALONE.score < FLAGGED.score);
+  assert.deepEqual([saved.explanation.transaction_id, FLAGGED.id], [FLAGGED_ID, FLAGGED_ID]);
 });
 
 test("the alert text's date and amount are the purchase's, and the demo's day is right after it", () => {

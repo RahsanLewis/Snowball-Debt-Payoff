@@ -1,19 +1,10 @@
 {
   "day": "2026-12-27",
-  "scored": 254,
-  "skipped": 104,
   "alerts": 1,
   "flagged": {
     "transaction_id": "demo-everyday-large-online",
     "score": 0.9039568901062012,
     "alert": true,
-    "not_enough_history": false,
-    "habit_rule_applied": false
-  },
-  "ordinary": {
-    "transaction_id": "demo-everyday-usual-groceries",
-    "score": 0.00004989673107047565,
-    "alert": false,
     "not_enough_history": false,
     "habit_rule_applied": false
   },
@@ -30,5 +21,5 @@
     "written_by": "llm"
   },
   "sentSha256": "c42ac74a3d579ce5790bdb5859deac47b771887ca755197984771e5196291ba6",
-  "savedSha256": "a2b385b9535b49efa9bec7d6c6392655296947d96a442f5fa87387febdfceda8"
+  "savedSha256": "b73d4a204b7c2a9abc432db8fe470663993d848368959e62ebc2958665261c26"
 }

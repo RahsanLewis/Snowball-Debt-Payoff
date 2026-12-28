@@ -141,6 +141,10 @@ A card purchase the fraud detector flagged: its fraud score is at or above the t
 A person sees each alert once, even when a pending charge posts later, and only for recent purchases.
 _Avoid_: Fraud, detection, hit, fraudulent purchase
 
+**Open alert**:
+An alert that still needs the person: one they haven't answered, or one they said they don't recognize and haven't marked done. The home page's notice and the badge on Alerts count these.
+_Avoid_: Unread alert, new alert, pending alert
+
 **Explanation**:
 A short plain-English text saying why a purchase was flagged, written by the fraud detector. An alert can be without one, for a while or for good.
 _Avoid_: Reason (the detector's separate facts), verdict, analysis
@@ -170,5 +174,5 @@ The fraud detector's rule that flags a purchase far larger than any the person m
 _Avoid_: Amount limit, outlier rule
 
 **Demo day**:
-The one day on which the demo always takes place: the day the fraud detector's saved results were made, because their text names a date.
+The one day on which the demo always takes place: the day its saved alert was made by the fraud detector, because the alert's text names a date.
 _Avoid_: Today, current date, snapshot date

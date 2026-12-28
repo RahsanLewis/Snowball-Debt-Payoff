@@ -2,12 +2,11 @@
 
 import { useState } from "react";
 import { dollars, dueDate, money } from "@/lib/format";
+import { openAlertCount, openAlertsNotice } from "@/lib/open-alerts";
 import type { AlertChange, FraudAlert } from "@/lib/types";
+import { bell } from "./app-header";
 import { AppLink } from "./app-source";
 import { useConnections } from "./connections-context";
-
-// Alerts that still need the person: unanswered ones, and unrecognized ones until they select Done.
-const isOpen = (alert: FraudAlert) => alert.answer === null || (alert.answer === "not_recognized" && !alert.done);
 
 const NO_EXPLANATION = {
   working: "Working on an explanation…",
@@ -61,18 +60,16 @@ function AlertCard({ alert }: { alert: FraudAlert }) {
 
 const FLAGGED_NOTE = "Flagged means a purchase looked different from your usual ones. It doesn’t mean it’s fraud.";
 
-// Top of the home page: only alerts that still need the person, and nothing when there are none.
-export function OpenAlerts() {
-  const open = (useConnections().alerts ?? []).filter(isOpen);
-  if (!open.length) return null;
-  return <section className="group alerts" aria-labelledby="alerts-title">
-    <header className="section-head">
-      <h2 id="alerts-title">{open.length === 1 ? "1 purchase flagged" : `${open.length} purchases flagged`}</h2>
-      <AppLink className="link-text" href="/alerts">All alerts</AppLink>
-    </header>
-    <p className="muted">{FLAGGED_NOTE}</p>
-    {open.map((alert) => <AlertCard key={alert.id} alert={alert} />)}
-  </section>;
+// Top of the home page: a small card while any alert still needs the person. The rest is on the Alerts page.
+export function OpenAlertsCard() {
+  const count = openAlertCount(useConnections().alerts);
+  if (!count) return null;
+  const { title, action } = openAlertsNotice(count);
+  return <AppLink className="home-card" href="/alerts">
+    {bell}
+    <span className="row-main"><span className="row-title">{title}</span><span className="muted">{action}</span></span>
+    <span className="chev" aria-hidden="true">›</span>
+  </AppLink>;
 }
 
 // The Alerts page: every alert, answered or not, newest purchase first.
