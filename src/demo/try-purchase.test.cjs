@@ -40,7 +40,8 @@ const LOW = { score: 0.0002, alert: false, reasons: [] };
 const HABIT = { score: 0.79, alert: false, habit_rule_applied: true };
 const LARGE = { score: 0.0075, alert: true, large_purchase_rule_applied: true };
 const live = () => new AbortController().signal;
-const [usualGas, newGas, , , restaurant] = EXAMPLES.map((example) => example.purchase);
+const [newGas, , , , restaurant] = EXAMPLES.map((example) => example.purchase);
+const usualGas = { ...newGas, usedBefore: true };
 const sentTo = (pathname) => requests.filter((request) => request.url === DETECTOR_URL + pathname);
 const sentPurchases = () => sentTo("/demo/score").map((request) => JSON.parse(request.init.body));
 
@@ -128,7 +129,7 @@ test("the saved results are the detector's answers about exactly the examples, a
   assert.deepEqual(rest.examples.map(({ sent }) => sent), EXAMPLES.map(({ purchase }) => toRequest(purchase)), "the examples changed: run scripts/save-demo-examples.mjs again");
   for (const { answer } of rest.examples) assert.equal(typeof answer.large_purchase_rule_applied, "boolean");
   assert.deepEqual(EXAMPLES.map(({ purchase }) => outcomeOf(savedAnswer(purchase)).headline),
-    ["Not flagged: the habit rule stopped it", "Flagged", "Flagged", "Not flagged", "Flagged by the large purchase rule"]);
+    ["Not flagged", "Flagged by the large purchase rule", "Flagged", "Not flagged", "Flagged"]);
   assert.equal(savedAnswer({ ...usualGas, amount: 10 }), null);
 });
 

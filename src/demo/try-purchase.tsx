@@ -28,7 +28,7 @@ function Details({ score }: { score: PurchaseScore }) {
     <p>{detail}</p>
     <ScoreBar score={score.score} threshold={score.threshold} />
     {score.reasons.length ? <><h3>{reasonsTitle}</h3><ul>{score.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></>
-      : <p className="muted">The detector gives reasons only for a flagged purchase, or one the habit rule stopped.</p>}
+      : <p className="muted">The detector gives reasons only for a flagged purchase.</p>}
   </>;
 }
 
@@ -166,11 +166,11 @@ export function TryPurchase() {
 
     <div className="prose">
       <h2>Why some results look odd</h2>
-      <p>At a new store, $400 of groceries scores 0.99 but $1,000 scores only 0.06. That’s the model’s real answer, not a bug in this page. It learned from <strong>simulated</strong> fraud, which falls in certain amount ranges for each kind of purchase. An amount outside those ranges can score low, however unusual it is for this shopper.</p>
+      <p>These are the model’s real answers, not bugs in this page. It learned from <strong>simulated</strong> fraud, which falls in certain amount ranges for each kind of purchase, so it’s strict about some purchases and misses others.</p>
       <ul>
-        <li>The <strong>large purchase rule</strong> is there for that gap. Whatever the score, it flags a purchase of $500 or more that’s at least twice the shopper’s largest earlier one, at a merchant they’ve never paid. That’s why the $1,000 restaurant bill is flagged with a score near 0. This shopper’s largest purchase was $210, so $500 or more at any new merchant is flagged.</li>
-        <li>Small gas station charges score high for the same reason, even at the usual station. The <strong>habit rule</strong> is there to stop those alerts.</li>
-        <li>Having used a merchant before barely changes the score itself. It matters mostly through those two rules.</li>
+        <li>A $300 in-store grocery trip at a new store usually gets flagged, because nearly all of the in-store grocery fraud in the simulated data is around that amount.</li>
+        <li>Other unusual purchases can score low: $439 of gas bought online scores only 0.15. The <strong>large purchase rule</strong> is there for that gap. Whatever the score, it flags a purchase that’s far larger than the shopper’s earlier ones and at or above a limit for its category. The limits are lower at a merchant they’ve never paid, and for some categories lower still when it’s bought in an unusual way, like gas online.</li>
+        <li>Having used a merchant before barely changes the score itself. It matters mostly through that rule.</li>
       </ul>
 
       <h2>What this page sends</h2>

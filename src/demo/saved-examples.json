@@ -1,30 +1,7 @@
 {
-  "day": "2026-12-27",
-  "detectorCommit": "ba6e82ab0327d1b402500bd03b648cc5114dccf6",
+  "day": "2026-12-29",
+  "detectorCommit": "651f184db5a9d585e89035bba29db67d130ab8ef",
   "examples": [
-    {
-      "sent": {
-        "amount": 9,
-        "category": "gas",
-        "channel": "in store",
-        "used_before": true
-      },
-      "answer": {
-        "score": 0.7896096110343933,
-        "threshold": 0.36299726366996765,
-        "alert": false,
-        "not_enough_history": false,
-        "habit_rule_applied": true,
-        "large_purchase_rule_applied": false,
-        "reasons": [
-          "The charge was in the gas and transport category.",
-          "The charge was $9.00.",
-          "The amount is 23% of your average earlier purchase on this card.",
-          "The amount is 1.2 standard deviations below your average earlier purchase on this card."
-        ],
-        "alert_text": null
-      }
-    },
     {
       "sent": {
         "amount": 9,
@@ -33,19 +10,38 @@
         "used_before": false
       },
       "answer": {
-        "score": 0.72353196144104,
-        "threshold": 0.36299726366996765,
-        "alert": true,
+        "score": 0.003477954538539052,
+        "threshold": 0.47962626814842224,
+        "alert": false,
         "not_enough_history": false,
         "habit_rule_applied": false,
         "large_purchase_rule_applied": false,
+        "reasons": [],
+        "alert_text": null
+      }
+    },
+    {
+      "sent": {
+        "amount": 439,
+        "category": "gas",
+        "channel": "online",
+        "used_before": false
+      },
+      "answer": {
+        "score": 0.14929507672786713,
+        "threshold": 0.47962626814842224,
+        "alert": true,
+        "not_enough_history": false,
+        "habit_rule_applied": false,
+        "large_purchase_rule_applied": true,
         "reasons": [
-          "The charge was in the gas and transport category.",
-          "The charge was $9.00.",
-          "The amount is 23% of your average earlier purchase on this card.",
-          "The amount is 1.2 standard deviations below your average earlier purchase on this card."
+          "The amount is 10.5 times your largest earlier fuel purchase on the cards we checked.",
+          "You have no earlier purchase under this merchant's name on the cards we checked.",
+          "The charge was made online, but fuel purchases are usually made in store.",
+          "The amount is at or above our $75 limit for fuel purchases like this one.",
+          "A rule about unusually large purchases flagged this charge. Its score alone did not."
         ],
-        "alert_text": "A $9.00 gas and transport charge on Wednesday, July 1, 2026 was flagged for review. The amount is 23% of your average earlier purchase on this card. The amount is 1.2 standard deviations below your average earlier purchase on this card. Please check whether you recognize this charge."
+        "alert_text": "A $439.00 gas and transport charge on Wednesday, July 1, 2026 was flagged for review. The amount is 10.5 times your largest earlier fuel purchase on the cards we checked. You have no earlier purchase under this merchant's name on the cards we checked. The charge was made online, but fuel purchases are usually made in store. The amount is at or above our $75 limit for fuel purchases like this one. A rule about unusually large purchases flagged this charge. Its score alone did not. Please check whether you recognize this charge."
       }
     },
     {
@@ -56,8 +52,8 @@
         "used_before": false
       },
       "answer": {
-        "score": 0.9859426617622375,
-        "threshold": 0.36299726366996765,
+        "score": 0.9822013974189758,
+        "threshold": 0.47962626814842224,
         "alert": true,
         "not_enough_history": false,
         "habit_rule_applied": false,
@@ -79,8 +75,8 @@
         "used_before": true
       },
       "answer": {
-        "score": 0.00006166441744426265,
-        "threshold": 0.36299726366996765,
+        "score": 0.0011465826537460089,
+        "threshold": 0.47962626814842224,
         "alert": false,
         "not_enough_history": false,
         "habit_rule_applied": false,
@@ -97,20 +93,21 @@
         "used_before": false
       },
       "answer": {
-        "score": 0.007541510742157698,
-        "threshold": 0.36299726366996765,
+        "score": 0.5072283148765564,
+        "threshold": 0.47962626814842224,
         "alert": true,
         "not_enough_history": false,
         "habit_rule_applied": false,
-        "large_purchase_rule_applied": true,
+        "large_purchase_rule_applied": false,
         "reasons": [
-          "The amount is 4.8 times your largest earlier purchase on the cards we checked.",
-          "You have no earlier purchase under this merchant's name on the cards we checked.",
-          "A rule about unusually large purchases flagged this charge. Its score alone did not."
+          "The charge was $1,000.00.",
+          "This charge plus your purchases on this card on the previous calendar day comes to 31.6 times your usual daily spend on this card.",
+          "The amount is 38.7 times your average earlier food and dining purchase on this card.",
+          "The charge was in the food and dining category."
         ],
-        "alert_text": "A $1,000.00 food and dining charge on Wednesday, July 1, 2026 was flagged for review. The amount is 4.8 times your largest earlier purchase on the cards we checked. You have no earlier purchase under this merchant's name on the cards we checked. A rule about unusually large purchases flagged this charge. Its score alone did not. Please check whether you recognize this charge."
+        "alert_text": "A $1,000.00 food and dining charge on Wednesday, July 1, 2026 was flagged for review. This charge plus your purchases on this card on the previous calendar day comes to 31.6 times your usual daily spend on this card. The amount is 38.7 times your average earlier food and dining purchase on this card. Please check whether you recognize this charge."
       }
     }
   ],
-  "savedSha256": "78d048f422c4b0cd652de609ae8c6b8a35744ce354f5e22662599f5d7c47a04f"
+  "savedSha256": "694b181362e600adc1ac36074717478924a036807d372ea854346731b6cf733b"
 }

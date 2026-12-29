@@ -14,18 +14,18 @@ export default function HowItWorksPage() {
     <h2>How purchases get flagged</h2>
     <ol>
       <li>An XGBoost model scores each purchase from 0 to 1, comparing it with that card’s earlier purchases.</li>
-      <li>A high score flags the purchase, unless it matches something the person buys often. A separate rule also flags unusually large purchases at new merchants, whatever their score.</li>
+      <li>A high score flags the purchase, unless it matches something the person buys often. A separate rule also flags unusually large purchases, whatever their score.</li>
       <li>For a flagged purchase, code works out why: the facts that raised its score the most, or the ones the large purchase rule went by.</li>
       <li>Claude, an AI model from Anthropic, turns those facts into a short explanation. The wording is checked against the facts, and a plain template is used if it fails. Purchases flagged by the large purchase rule always use the template.</li>
     </ol>
-    <p>The demo’s flagged purchase and its explanation were saved from a real run of the detector on made-up purchases on {dueDate(DEMO_DAY)}, not scored live.</p>
+    <p>The demo’s flagged purchase and its explanation were saved from a real run of the detector on made-up purchases on {dueDate(DEMO_DAY)}, not scored live. The model has been retrained since then.</p>
     <p><AppLink href="/alerts/try-a-purchase">Try the fraud detector</AppLink> to see the model score a purchase live. That page shows the facts themselves, without step 4.</p>
 
     <h2>How well it works</h2>
-    <p>The model was trained and tested on <strong>simulated</strong> card purchases. On its simulated test data it caught about 65% of the fraud, and about 89% of the purchases it flagged really were fraud.</p>
+    <p>The model was trained and tested on <strong>simulated</strong> card purchases. On its simulated test data it caught about 47% of the fraud, and about 84% of the purchases it flagged really were fraud.</p>
     <ul>
       <li>Simulated fraud is easier to spot than real fraud, so expect real results to be worse.</li>
-      <li>Those figures were measured before three rules were added. Two cut false alerts, and also make it miss some fraud. The third flags unusually large purchases; on simulated data it caught no extra fraud and added a few false alerts.</li>
+      <li>Those figures include the detector’s three rules. Two hold back likely false alerts, and can also make it miss fraud. The third flags unusually large purchases; on simulated data it caught no extra fraud and added some false alerts.</li>
       <li>It hasn’t been shown to catch real fraud.</li>
     </ul>
 
