@@ -170,7 +170,7 @@ The fraud detector's own answer about one of the demo's example purchases, kept 
 _Avoid_: Cached score, sample result, fake result
 
 **Large purchase rule**:
-The fraud detector's rule that flags a purchase far larger than any the person made before, at a merchant they have never paid, when its score alone wouldn't.
+The fraud detector's rule that flags a purchase far larger than the person's earlier ones, and at or above a limit for its category, when its score alone wouldn't. The limits are lower at a merchant they have never paid.
 _Avoid_: Amount limit, outlier rule
 
 **Demo day**:

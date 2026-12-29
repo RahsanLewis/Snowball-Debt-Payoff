@@ -30,8 +30,8 @@ export function readScore(body: unknown): PurchaseScore | null {
 }
 
 export const EXAMPLES: { label: string; note: string; purchase: Purchase }[] = [
-  { label: "$9 gas", note: "at the usual station", purchase: { amount: 9, category: "gas", channel: "in store", usedBefore: true } },
   { label: "$9 gas", note: "at a new station", purchase: { amount: 9, category: "gas", channel: "in store", usedBefore: false } },
+  { label: "$439 gas", note: "bought online, new merchant", purchase: { amount: 439, category: "gas", channel: "online", usedBefore: false } },
   { label: "$400 groceries", note: "at a new store", purchase: { amount: 400, category: "groceries", channel: "in store", usedBefore: false } },
   { label: "$55 groceries", note: "an ordinary trip", purchase: { amount: 55, category: "groceries", channel: "in store", usedBefore: true } },
   { label: "$1,000 restaurant bill", note: "at a new place", purchase: { amount: 1000, category: "restaurants", channel: "in store", usedBefore: false } },
@@ -65,7 +65,7 @@ export function outcomeOf({ alert, habitRuleApplied, notEnoughHistory, largePurc
   };
   if (largePurchaseRuleApplied) return {
     headline: "Flagged by the large purchase rule",
-    detail: "The score alone wouldn’t have flagged this purchase. But it’s far larger than anything the shopper has bought before, at a merchant they’ve never paid, so the large purchase rule flags it. It looked unusual; that doesn’t mean anything is wrong.",
+    detail: "The score alone wouldn’t have flagged this purchase. But it’s unusually large for this shopper, so the large purchase rule flags it. It looked unusual; that doesn’t mean anything is wrong.",
     reasonsTitle: "Why it was flagged",
   };
   if (alert) return {
