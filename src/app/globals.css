@@ -164,10 +164,10 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
   .signed-in .content { padding-bottom: 0; }
 }
 
-/* Page layout: a wide column for the home page, and a reading-width one (.narrow) elsewhere. */
+/* Page layout: a wide column for the home page, and a reading-width one (.narrow) elsewhere,
+   both centered in the space beside the sidebar. */
 .page { flex: 1; width: 100%; max-width: calc(var(--column) + 2 * var(--gutter)); margin: 0 auto; padding: 2.5rem var(--gutter) 4rem; }
-.narrow { max-width: var(--reading); }
-.signed-out .narrow { margin-inline: auto; }
+.narrow { max-width: var(--reading); margin-inline: auto; }
 .page-title { margin-bottom: 1.75rem; font: 700 2.2rem/1.15 var(--display); letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .page-title + .subtitle { margin: -1.4rem 0 1.75rem; }
 .back { display: inline-block; margin-bottom: 1.25rem; color: var(--link); text-decoration: none; }
@@ -593,7 +593,6 @@ dialog .actions { justify-content: flex-end; margin-top: 1.5rem; }
 }
 
 /* The demo's Try a purchase page. */
-.try-page { margin-inline: auto; }
 .try-page .group > h2 { margin-bottom: 0.6rem; font: 700 1.3rem/1.25 var(--display); letter-spacing: -0.02em; }
 .try-page .group > ul { margin: 0.6rem 0 0; padding-left: 1.25rem; }
 .try-page .group > ul li { margin-bottom: 0.3rem; }

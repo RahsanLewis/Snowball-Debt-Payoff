@@ -199,7 +199,7 @@ export function CardDetail() {
     <section className="group">
       <div className="group-head"><h2>Payment</h2></div>
       <dl className="details">
-        <div><dt>Payment due</dt><dd>{dueDate(card.dueDate)}</dd></div>
+        <div><dt>Payment</dt><dd>{sortDetail(card, "due", dateKey(now()))}</dd></div>
         <div><dt>Minimum payment</dt><dd>{money(card.minimumPayment, card.currency)}</dd></div>
       </dl>
     </section>
