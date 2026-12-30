@@ -2,7 +2,7 @@
 // this computer, and saves what it answers in src/demo/saved-examples.json. The page shows those while
 // the live detector is asleep. Free, and never calls the live detector or an LLM.
 //
-//   node scripts/save-demo-examples.mjs <path to the Snowball-Fraud-Detector repository>
+//   node scripts/save-demo-examples.mjs <path to the machine-learning-fraud-detector repository>
 //
 // That copy must be exactly the detector's current main branch on GitHub, with its .venv installed. It
 // is only read and run, never changed. Run this again whenever the detector, its demo shopper, or the
@@ -16,7 +16,7 @@ import { EXAMPLES, readScore, toRequest } from "../src/demo/purchase-result.ts";
 
 const stop = (message) => { console.error(message); process.exit(1); };
 const detector = process.argv[2] && path.resolve(process.argv[2]);
-if (!detector) stop("Give the path to the Snowball-Fraud-Detector repository.");
+if (!detector) stop("Give the path to the machine-learning-fraud-detector repository.");
 
 const git = (...args) => execFileSync("git", ["-C", detector, ...args], { encoding: "utf8" }).trim();
 const commit = git("rev-parse", "HEAD");
