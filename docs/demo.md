@@ -23,7 +23,7 @@
 To save the example results again, after the detector, its made-up shopper, or the examples change, run this with a clean copy of the detector's current main branch (with its `.venv` installed). It's free, starts that copy on this computer, and calls neither the live server nor an LLM:
 
 ```bash
-node scripts/save-demo-examples.mjs ../snowball-fraud-detector/Snowball-Fraud-Detector
+node scripts/save-demo-examples.mjs ../machine-learning-fraud-detector
 ```
 
 Commit `src/demo/saved-examples.json` and never edit it: tests fail if it was edited or doesn't match the examples.
