@@ -22,7 +22,7 @@ Snowball helps people see their credit card debt in one place and plan how to pa
 
 ## Fraud detection
 
-The [Snowball Fraud Detector](https://github.com/RahsanLewis/Snowball-Fraud-Detector) is my companion machine learning project. When it's set up, each refresh sends card transactions to its scoring API. Snowball turns recent flagged purchases into alerts, then asks the detector to explain them. If the detector is down, refreshes still work.
+The [Machine Learning Fraud Detector](https://github.com/RahsanLewis/machine-learning-fraud-detector) is my companion machine learning project. When it's set up, each refresh sends card transactions to its scoring API. Snowball turns recent flagged purchases into alerts, then asks the detector to explain them. If the detector is down, refreshes still work.
 
 [Make up a purchase](https://snowball-demo-navy.vercel.app/demo/alerts/try-a-purchase) and the real model scores it live. The model was trained on simulated data. [How it connects](docs/fraud-detection.md)
 

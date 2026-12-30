@@ -32,7 +32,7 @@ export default function HowItWorksPage() {
     <h2>The code</h2>
     <ul>
       <li><a href="https://github.com/RahsanLewis/Snowball-Debt-Payoff">Snowball</a>: this app, in TypeScript with Next.js, React, and Postgres.</li>
-      <li><a href="https://github.com/RahsanLewis/Snowball-Fraud-Detector">Snowball Fraud Detector</a>: the model, its evaluation, and its API, in Python.</li>
+      <li><a href="https://github.com/RahsanLewis/machine-learning-fraud-detector">Machine Learning Fraud Detector</a>: the model, its evaluation, and its API, in Python.</li>
     </ul>
   </article>;
 }

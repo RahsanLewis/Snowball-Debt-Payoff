@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-Snowball works without this. With a [Snowball fraud detector](https://github.com/RahsanLewis/Snowball-Fraud-Detector) scoring API running, set both of these in `.env.local`:
+Snowball works without this. With a [Machine Learning Fraud Detector](https://github.com/RahsanLewis/machine-learning-fraud-detector) scoring API running, set both of these in `.env.local`:
 
 ```env
 FRAUD_API_URL=https://your-fraud-detector.example.com
